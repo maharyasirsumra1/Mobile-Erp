@@ -25,17 +25,17 @@ export async function createSession(user: { id: string; email: string; name: str
   const cookieStore = await cookies()
   cookieStore.set(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: false, // desktop/offline mode
+    secure: !!process.env.VERCEL, // https on Vercel; desktop runs on http://127.0.0.1
     sameSite: 'lax',
     maxAge: SESSION_DURATION,
     path: '/',
   })
 
   if (idToken) {
-    cookieStore.set('mserp_idtoken', idToken, { httpOnly: true, secure: false, sameSite: 'lax', maxAge: SESSION_DURATION, path: '/' })
+    cookieStore.set('mserp_idtoken', idToken, { httpOnly: true, secure: !!process.env.VERCEL, sameSite: 'lax', maxAge: SESSION_DURATION, path: '/' })
   }
   if (refreshToken) {
-    cookieStore.set('mserp_refresh', refreshToken, { httpOnly: true, secure: false, sameSite: 'lax', maxAge: SESSION_DURATION, path: '/' })
+    cookieStore.set('mserp_refresh', refreshToken, { httpOnly: true, secure: !!process.env.VERCEL, sameSite: 'lax', maxAge: SESSION_DURATION, path: '/' })
   }
   const scopedDb = idToken ? dbWithToken(idToken) : db
   try {
@@ -71,6 +71,16 @@ export async function getSession(): Promise<SessionUser | null> {
     const payload = JSON.parse(Buffer.from(token, 'base64').toString())
     if (payload.exp && Date.now() > payload.exp) {
       return null
+    }
+    // The session cookie alone is not proof of login: it must belong to
+    // the Firebase ID token cookie set at sign-in (same account id).
+    // Firestore rules verify that token on every data request.
+    const idToken = cookieStore.get('mserp_idtoken')?.value
+    const refresh = cookieStore.get('mserp_refresh')?.value
+    if (!idToken && !refresh) return null
+    if (idToken) {
+      const claims = JSON.parse(Buffer.from(idToken.split('.')[1] || '', 'base64url').toString())
+      if (claims.user_id !== payload.id && claims.sub !== payload.id) return null
     }
     return {
       id: payload.id,

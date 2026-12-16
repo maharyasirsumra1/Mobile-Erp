@@ -90,7 +90,7 @@ function getPresetDates(preset: string): { start: string; end: string } {
       return { start: dateInputValue(d), end: today }
     }
     default:
-      return { start: new Date(now.getTime() - 30 * 86400000).toISOString().split('T')[0], end: today }
+      return { start: dateInputValue(new Date(now.getTime() - 30 * 86400000)), end: today }
   }
 }
 
@@ -148,7 +148,7 @@ export default function History() {
     if (!timeline.length) return
     const headers = ['Date', 'Type', 'Reference', 'Description', 'Amount', 'Details']
     const rows = timeline.map((item) => [
-      new Date(item.date).toLocaleDateString(),
+      new Date(item.date).toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi' }),
       item.type,
       item.reference,
       item.description,
@@ -362,10 +362,10 @@ export default function History() {
                     <tr key={`${item.type}-${item.id}-${i}`}>
                       <td className="whitespace-nowrap">
                         <p className="text-xs font-medium text-slate-800">
-                          {new Date(item.date).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' })}
+                          {new Date(item.date).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' })}
                         </p>
                         <p className="text-[10px] text-slate-400">
-                          {new Date(item.date).toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit' })}
+                          {new Date(item.date).toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' })}
                         </p>
                       </td>
                       <td>

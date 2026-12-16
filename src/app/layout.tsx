@@ -4,7 +4,7 @@ import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 
 export const metadata: Metadata = {
   title: "Mobile Shop ERP",
-  description: "Complete Mobile Shop ERP/POS - Offline Desktop Edition",
+  description: "Complete Mobile Shop ERP/POS - Website and Desktop with Firebase sync",
   icons: {
     icon: "/logo.png",
   },

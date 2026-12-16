@@ -41,8 +41,8 @@ async function refreshIdToken(): Promise<string | null> {
     const data = await res.json().catch(() => ({}))
     if (!res.ok || !data.id_token) return null
     try {
-      store.set('mserp_idtoken', data.id_token, { httpOnly: true, secure: false, sameSite: 'lax', maxAge: 7 * 24 * 60 * 60, path: '/' })
-      if (data.refresh_token) store.set('mserp_refresh', data.refresh_token, { httpOnly: true, secure: false, sameSite: 'lax', maxAge: 7 * 24 * 60 * 60, path: '/' })
+      store.set('mserp_idtoken', data.id_token, { httpOnly: true, secure: !!process.env.VERCEL, sameSite: 'lax', maxAge: 7 * 24 * 60 * 60, path: '/' })
+      if (data.refresh_token) store.set('mserp_refresh', data.refresh_token, { httpOnly: true, secure: !!process.env.VERCEL, sameSite: 'lax', maxAge: 7 * 24 * 60 * 60, path: '/' })
     } catch { /* cookie set may be unavailable in some contexts */ }
     return data.id_token
   } catch { return null }

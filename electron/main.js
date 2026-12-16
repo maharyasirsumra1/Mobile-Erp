@@ -15,14 +15,13 @@ let serverIsReady = false
 let serverReportedReady = false
 let processExitedPrematurely = false
 let serverLogs = ''
-let userDbPath = ''
 let activeServerPath = ''
 
 // A desktop installation is commonly shared by staff. Do not carry a signed-in
 // browser session from one launch to the next; the user must identify
 // themselves whenever the app opens. This applies to both the installed app
 // and Electron development runs, and only removes the auth cookie.
-// It never removes the local database or application settings.
+// It never removes application settings.
 async function clearLaunchSession() {
   try {
     await Promise.all([
@@ -37,38 +36,8 @@ async function clearLaunchSession() {
   }
 }
 
-function getDatabasePath() {
-  const userDataPath = app.getPath('userData')
-  const dbDir = path.join(userDataPath, 'db')
-  if (!require('fs').existsSync(dbDir)) {
-    require('fs').mkdirSync(dbDir, { recursive: true })
-  }
-  const destDb = path.join(dbDir, 'custom.db')
-
-  if (!require('fs').existsSync(destDb)) {
-    const templateDb = isDev
-      ? path.join(__dirname, '..', 'prisma', 'db', 'custom.db')
-      : path.join(process.resourcesPath, 'db', 'custom.db')
-
-    if (require('fs').existsSync(templateDb)) {
-      try {
-        require('fs').copyFileSync(templateDb, destDb)
-        console.log('[electron] Copied template DB from', templateDb, 'to', destDb)
-      } catch (err) {
-        console.error('[electron] Failed to copy template DB:', err)
-      }
-    } else {
-      console.warn('[electron] Template DB not found at:', templateDb)
-    }
-  }
-
-  return destDb
-}
-
 // ─── Start Next.js server ────────────────────────────────────────────────────
 function startNextServer() {
-  userDbPath = getDatabasePath()
-
   if (isDev) {
     // Dev mode: Next.js already started by concurrently — don't spawn again
     console.log('[electron] Dev mode — using existing Next.js on port', PORT)
@@ -108,16 +77,12 @@ function startNextServer() {
   // Log paths for debugging
   console.log('[electron] standaloneDir:', standaloneDir)
   console.log('[electron] serverPath:', serverPath)
-  console.log('[electron] userDbPath:', userDbPath)
 
   if (!require('fs').existsSync(serverPath)) {
     dialog.showErrorBox('Startup Error', `server.js not found at:\n${serverPath}\n\nPlease reinstall the application.`)
     app.quit()
     return
   }
-
-  const normalizedDbPath = userDbPath.replace(/\\/g, '/')
-  const dbUrl = `file:${normalizedDbPath}`
 
   nextProcess = spawn(process.execPath, [serverPath], {
     cwd: standaloneDir,
@@ -129,9 +94,6 @@ function startNextServer() {
       HOST: '127.0.0.1',
       HOSTNAME: '127.0.0.1',
       NODE_ENV: 'production',
-      DATABASE_URL: dbUrl,
-      NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'mobile-shop-erp-secret-key',
-      NEXTAUTH_URL: URL,
     },
     stdio: 'pipe',
   })
@@ -224,7 +186,6 @@ function waitForServer(onReady, maxRetries = 240) {
     tries++
     if (tries >= maxRetries) {
       const serverExists = require('fs').existsSync(activeServerPath)
-      const dbExists = require('fs').existsSync(userDbPath)
       const recentLogs = serverLogs.slice(-1200).trim()
 
       dialog.showErrorBox(
@@ -233,8 +194,7 @@ function waitForServer(onReady, maxRetries = 240) {
         `Diagnostics:\n` +
         `• App path: ${app.getAppPath()}\n` +
         `• server.js exists: ${serverExists}\n` +
-        `• DB path: ${userDbPath}\n` +
-        `• DB exists: ${dbExists}\n\n` +
+        `\n` +
         `Recent Logs:\n${recentLogs || '(No log output)'}\n\n` +
         `Log file: ${logFile}`
       )
@@ -387,7 +347,7 @@ function createMainWindow() {
             type: 'info',
             title: 'About',
             message: 'Mobile Shop ERP',
-            detail: 'Version 7.0.0\nComplete Business Management System\n\nOffline Desktop Edition\nAll data stored locally.',
+            detail: 'Version 7.0.0\nComplete Business Management System\n\nWebsite and Desktop Edition\nData syncs through Firebase, same on website and desktop.',
             icon: path.join(__dirname, 'icon.png'),
           }),
         },
