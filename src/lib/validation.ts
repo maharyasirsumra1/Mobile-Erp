@@ -1,6 +1,6 @@
 // Full validation for phone / CNIC / IMEI wherever they are entered.
 // Phone: exactly 11 digits, authentic Pakistani mobile (03XXXXXXXXX).
-// CNIC: exactly 13 digits. IMEI: exactly 13 digits (as directed).
+// CNIC: exactly 13 digits. IMEI: exactly 15 digits.
 // Dashes/spaces typed by the user are stripped before checking, and the
 // clean digit-only value is what gets saved.
 
@@ -8,11 +8,11 @@ export const digitsOnly = (v: unknown): string => String(v ?? '').replace(/\D/g,
 
 export const isValidPhone = (v: unknown): boolean => /^03\d{9}$/.test(digitsOnly(v))
 export const isValidCnic = (v: unknown): boolean => /^\d{13}$/.test(digitsOnly(v))
-export const isValidImei = (v: unknown): boolean => /^\d{13}$/.test(digitsOnly(v))
+export const isValidImei = (v: unknown): boolean => /^\d{15}$/.test(digitsOnly(v))
 
 export const PHONE_ERROR = 'Phone number must be exactly 11 digits and start with 03 (e.g. 03262630381)'
 export const CNIC_ERROR = 'CNIC must be exactly 13 digits'
-export const IMEI_ERROR = 'IMEI must be exactly 13 digits'
+export const IMEI_ERROR = 'IMEI must be exactly 15 digits'
 
 type Kind = 'phone' | 'cnic' | 'imei'
 const CHECKS: Record<Kind, { ok: (v: unknown) => boolean; error: string }> = {

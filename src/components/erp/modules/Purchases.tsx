@@ -556,7 +556,7 @@ function PurchaseForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                             <Label className="text-[10px] text-violet-700 mb-1 block font-semibold">
                               IMEI Numbers {imeiCount > 0 && <span className="bg-violet-200 px-1.5 py-0.5 rounded-full text-[9px] ml-1">{imeiCount}</span>}
                             </Label>
-                            <Textarea value={it.imeiList} onChange={(e) => updateItem(i, { imeiList: e.target.value })} placeholder="One 13-digit IMEI per line..." className="text-[10px] font-mono h-16 bg-white" />
+                            <Textarea value={it.imeiList} onChange={(e) => updateItem(i, { imeiList: e.target.value })} placeholder="One 15-digit IMEI per line..." className="text-[10px] font-mono h-16 bg-white" />
                             {imeiCount === 0 && (
                               <div className="flex items-center gap-2 mt-2">
                                 <Label className="text-[10px] text-slate-500 shrink-0">Or bulk Qty:</Label>

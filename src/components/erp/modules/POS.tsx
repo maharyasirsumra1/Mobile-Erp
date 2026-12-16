@@ -682,7 +682,7 @@ export default function POS({ userRole = 'SUPER_ADMIN' }: { userRole?: string })
                             <Input
                               value={imeiInput}
                               onChange={(e) => setImeiInput(e.target.value)}
-                              placeholder="13-digit IMEI" inputMode="numeric" maxLength={13}
+                              placeholder="15-digit IMEI" inputMode="numeric" maxLength={15}
                               className="h-8 text-xs font-mono"
                               autoFocus
                               onKeyDown={(e) => { if (e.key === 'Enter' && imeiInput.trim()) saveImeiToCartItem(i, imeiInput) }}
@@ -1114,7 +1114,7 @@ export default function POS({ userRole = 'SUPER_ADMIN' }: { userRole?: string })
                               <Input
                                 value={imeiInput}
                                 onChange={(e) => setImeiInput(e.target.value)}
-                                placeholder="13-digit IMEI" inputMode="numeric" maxLength={13}
+                                placeholder="15-digit IMEI" inputMode="numeric" maxLength={15}
                                 className="h-9 text-sm font-mono"
                                 autoFocus
                                 onKeyDown={(e) => { if (e.key === 'Enter' && imeiInput.trim()) saveImeiToCartItem(i, imeiInput) }}

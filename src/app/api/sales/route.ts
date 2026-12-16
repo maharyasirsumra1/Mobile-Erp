@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   const invalidCustomer = validateFields(body, { phone: ['customerPhone'], cnic: ['customerCnic'] },
     body.saleType === 'INSTALLMENT' ? ['customerPhone', 'customerCnic'] : [])
   if (invalidCustomer) return NextResponse.json({ error: invalidCustomer }, { status: 400 })
-  const invalidImei = validateImeiList((body.items || []).filter((it: any) => it.isImeiTracked).map((it: any) => it.imei))
+  const invalidImei = validateImeiList((body.items || []).flatMap((it: any) => [it.imei, it.imei1, it.imei2]))
   if (invalidImei) return NextResponse.json({ error: invalidImei }, { status: 400 })
   for (const it of body.items || []) if (it.imei) it.imei = digitsOnly(it.imei)
   const {
