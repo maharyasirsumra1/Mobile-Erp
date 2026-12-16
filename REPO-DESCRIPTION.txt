@@ -1,0 +1,1 @@
+Mobile Shop ERP is a complete ERP/POS for mobile phone shops with dashboard, IMEI inventory, products, sales, purchases, customers, suppliers, installments, cash and bank, expenses, employees, reports, notifications, audit logs, backup and user roles. It runs on website and desktop with Firebase sync, keeping the same live data everywhere securely.

@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+
+# build outputs
+.next/
+out/
+dist-electron/
+
+# misc
+*.log
+.DS_Store
+
+# env files (contains local config)
+.env*.local
+
+# prisma generated client
+node_modules/.prisma/
+# secrets and local databases (never commit)
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+db/
+prisma/db/

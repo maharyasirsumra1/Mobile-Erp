@@ -1,0 +1,757 @@
+// Mobile Shop ERP - Complete Prisma Schema
+// SQLite-based, offline-first, transaction-safe
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// USERS, ROLES & PERMISSIONS
+// ============================================================
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  password     String
+  name         String
+  role         String   @default("ADMIN") // SUPER_ADMIN, ADMIN, MANAGER, SALESPERSON, ACCOUNTANT, CASHIER
+  active       Boolean  @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  auditLogs    AuditLog[]
+  sales        Sale[]   @relation("SaleCashier")
+  expenses     Expense[]
+  stockAdjust  StockMovement[]
+  payments     InstallmentPayment[] @relation("PaymentCollector")
+  imeiHistory  ImeiHistory[]
+}
+
+// ============================================================
+// BUSINESS PROFILE & SETTINGS
+// ============================================================
+
+model BusinessProfile {
+  id            String   @id @default("default")
+  shopName      String   @default("My Mobile Shop")
+  ownerName     String?
+  address       String?
+  phone         String?
+  whatsapp      String?
+  email         String?
+  logo          String?
+  currency      String   @default("PKR")
+  currencySymbol String  @default("Rs.")
+  taxRate       Float    @default(0)
+  taxType       String   @default("PERCENTAGE") // PERCENTAGE, FIXED
+  lateFeeType   String   @default("FIXED") // FIXED, PERCENTAGE, NONE
+  lateFeeValue  Float    @default(0)
+  lateFeeGraceDays Int   @default(0)
+  lowStockLimit Int      @default(5)
+  defaultPaymentMethod String @default("CASH")
+  installmentMarkup Float @default(0) // default fallback markup % (used when no term matches)
+  markup3Months  Float @default(0) // markup % for 3-month installment plans
+  markup6Months  Float @default(0) // markup % for 6-month installment plans
+  markup9Months  Float @default(0) // markup % for 9-month installment plans
+  markup12Months Float @default(0) // markup % for 12-month installment plans
+  markup18Months Float @default(0) // markup % for 18-month installment plans
+  markup24Months Float @default(0) // markup % for 24-month installment plans
+  receiptFooter String?
+  invoicePrefixSale String @default("SALE-")
+  invoicePrefixPurchase String @default("PUR-")
+  invoicePrefixInstallment String @default("INS-")
+  invoicePrefixReceipt String @default("REC-")
+  invoicePrefixReturn String @default("RET-")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Setting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+}
+
+// ============================================================
+// PRODUCTS, CATEGORIES & ACCESSORIES
+// ============================================================
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  products    Product[]
+}
+
+model Product {
+  id             String   @id @default(cuid())
+  name           String
+  sku            String?  @unique
+  barcode        String?
+  categoryId     String?
+  productType    String   @default("ACCESSORY") // MOBILE, ACCESSORY
+  brand          String?
+  model          String?
+  variant        String?
+  ram            String?
+  storage        String?
+  color          String?
+  purchasePrice  Float    @default(0)
+  landedCost     Float    @default(0)
+  retailPrice    Float    @default(0)
+  wholesalePrice Float    @default(0)
+  minPrice       Float    @default(0)
+  installmentPrice Float  @default(0)
+  quantity       Int      @default(0)
+  minStock       Int      @default(5)
+  unit           String   @default("piece")
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  category       Category? @relation(fields: [categoryId], references: [id])
+  mobiles        MobileInventory[]
+  saleItems      SaleItem[]
+  purchaseItems  PurchaseItem[]
+  stockMovements StockMovement[]
+}
+
+// ============================================================
+// MOBILE INVENTORY (IMEI-BASED)
+// ============================================================
+
+model MobileInventory {
+  id              String   @id @default(cuid())
+  productId       String?
+  brand           String
+  model           String
+  variant         String?
+  ram             String?
+  storage         String?
+  color           String?
+  imei1           String   @unique
+  imei2           String?
+  serialNumber    String?
+  ptaStatus       String   @default("PENDING") // PENDING, APPROVED, NON_PTA, DUAL_SIM
+  simInfo         String?
+  condition       String   @default("NEW") // NEW, USED, REFURBISHED
+  conditionGrade  String?  // A, B, C for used
+  warrantyType    String?  // SUPPLIER, SHOP, NONE
+  warrantyStart   DateTime?
+  warrantyEnd     DateTime?
+  warrantyMonths  Int?
+  boxAccessories  String?  // JSON string of included accessories
+  batteryHealth   String?
+  previousOwner   String?  // For used phones
+  purchaseSource  String?
+
+  purchasePrice   Float    @default(0)
+  additionalCost  Float    @default(0) // repair, accessories cost
+  repairCost      Float    @default(0)
+  landedCost      Float    @default(0) // computed: purchase + additional + repair + share of charges
+  sellingPrice    Float    @default(0)
+  minSellingPrice Float    @default(0)
+  discountLimit   Float    @default(0)
+
+  status          String   @default("AVAILABLE") // AVAILABLE, RESERVED, SOLD, INSTALLMENT, RETURNED, EXCHANGE, DAMAGED, REPAIR, WARRANTY, LOST
+  location        String?  // shelf/bin
+  notes           String?
+
+  purchaseId      String?
+  purchaseItemId  String?
+  supplierId      String?
+  saleId          String?
+  saleItemId      String?
+  customerId      String?
+
+  purchaseDate    DateTime?
+  saleDate        DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  product         Product?  @relation(fields: [productId], references: [id])
+  supplier        Supplier? @relation(fields: [supplierId], references: [id])
+  purchase        Purchase? @relation(fields: [purchaseId], references: [id])
+  purchaseItem    PurchaseItem? @relation(fields: [purchaseItemId], references: [id])
+  sale            Sale?     @relation(fields: [saleId], references: [id])
+  saleItem        SaleItem? @relation(fields: [saleItemId], references: [id])
+  customer        Customer? @relation(fields: [customerId], references: [id])
+  installmentContracts InstallmentContract[]
+  imeiHistory     ImeiHistory[]
+  warranties      Warranty[]
+}
+
+model ImeiHistory {
+  id          String   @id @default(cuid())
+  mobileId    String
+  eventType   String   // PURCHASED, RECEIVED, RESERVED, SOLD, INSTALLMENT_CREATED, PAYMENT_RECEIVED, RETURNED, EXCHANGED, COMPLETED, REPAIR, WARRANTY_CLAIM, STATUS_CHANGED
+  description String?
+  amount      Float?
+  reference   String?  // invoice/contract/receipt number
+  userId      String?
+  createdAt   DateTime @default(now())
+
+  mobile      MobileInventory @relation(fields: [mobileId], references: [id], onDelete: Cascade)
+  user        User?    @relation(fields: [userId], references: [id])
+}
+
+model Warranty {
+  id            String   @id @default(cuid())
+  mobileId      String
+  type          String   // SUPPLIER, SHOP, MANUFACTURER
+  startDate     DateTime
+  endDate       DateTime
+  months        Int
+  isActive      Boolean  @default(true)
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  mobile        MobileInventory @relation(fields: [mobileId], references: [id], onDelete: Cascade)
+}
+
+// ============================================================
+// SUPPLIERS
+// ============================================================
+
+model Supplier {
+  id          String   @id @default(cuid())
+  name        String
+  companyName String?
+  phone       String?
+  whatsapp    String?
+  email       String?
+  address     String?
+  cnic        String?
+  notes       String?
+  openingBalance Float  @default(0) // positive = shop owes supplier
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  purchases   Purchase[]
+  payments    SupplierPayment[]
+  mobiles     MobileInventory[]
+  transactions SupplierTransaction[]
+}
+
+model SupplierTransaction {
+  id          String   @id @default(cuid())
+  supplierId  String
+  type        String   // PURCHASE, PAYMENT, RETURN, ADJUSTMENT
+  amount      Float    // positive = increases payable, negative = decreases
+  balanceAfter Float
+  reference   String?
+  description String?
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  supplier    Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+}
+
+model SupplierPayment {
+  id          String   @id @default(cuid())
+  supplierId  String
+  purchaseId  String?
+  amount      Float
+  paymentMethod String @default("CASH") // CASH, BANK, CARD, JAZZCASH, EASYPAISA, ONLINE, OTHER
+  accountType String   @default("CASH") // CASH, BANK, etc - which cash account
+  reference   String?
+  notes       String?
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  supplier    Supplier @relation(fields: [supplierId], references: [id])
+  purchase    Purchase? @relation(fields: [purchaseId], references: [id])
+}
+
+// ============================================================
+// CUSTOMERS
+// ============================================================
+
+model Customer {
+  id              String   @id @default(cuid())
+  name            String
+  fatherName     String?
+  cnic            String?
+  phone           String?
+  alternatePhone  String?
+  whatsapp        String?
+  email           String?
+  address         String?
+  customerType    String   @default("REGULAR") // REGULAR, INSTALLMENT, WHOLESALE, VIP
+  openingBalance  Float    @default(0) // positive = customer owes shop
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  sales           Sale[]
+  installmentContracts InstallmentContract[]
+  payments        CustomerPayment[]
+  installmentPayments InstallmentPayment[]
+  transactions    CustomerTransaction[]
+  mobiles         MobileInventory[]
+}
+
+model CustomerTransaction {
+  id          String   @id @default(cuid())
+  customerId  String
+  type        String   // SALE, PAYMENT, RETURN, ADJUSTMENT, INSTALLMENT
+  amount      Float    // positive = increases receivable, negative = decreases
+  balanceAfter Float
+  reference   String?
+  description String?
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+model CustomerPayment {
+  id            String   @id @default(cuid())
+  customerId    String
+  saleId        String?
+  installmentContractId String?
+  amount        Float
+  paymentMethod String   @default("CASH")
+  accountType   String   @default("CASH")
+  reference     String?
+  notes         String?
+  date          DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  customer      Customer @relation(fields: [customerId], references: [id])
+  sale          Sale?    @relation(fields: [saleId], references: [id])
+  installmentContract InstallmentContract? @relation(fields: [installmentContractId], references: [id])
+}
+
+// ============================================================
+// PURCHASES
+// ============================================================
+
+model Purchase {
+  id              String   @id @default(cuid())
+  invoiceNumber   String   @unique
+  supplierId      String
+  date            DateTime @default(now())
+  paymentType     String   @default("CASH") // CASH, CREDIT, PARTIAL
+  subtotal        Float    @default(0)
+  tax             Float    @default(0)
+  discount        Float    @default(0)
+  deliveryCharges Float    @default(0)
+  otherCharges    Float    @default(0)
+  totalCost       Float    @default(0) // landed cost total
+  paidAmount      Float    @default(0)
+  remainingBalance Float   @default(0)
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  supplier        Supplier @relation(fields: [supplierId], references: [id])
+  items           PurchaseItem[]
+  payments        SupplierPayment[]
+  mobiles         MobileInventory[]
+}
+
+model PurchaseItem {
+  id              String   @id @default(cuid())
+  purchaseId      String
+  productId       String?
+  productName     String
+  brand           String?
+  model           String?
+  variant         String?
+  ram             String?
+  storage         String?
+  color           String?
+  imei1           String?
+  imei2           String?
+  serialNumber    String?
+  ptaStatus       String   @default("PENDING")
+  condition       String   @default("NEW")
+  quantity        Int      @default(1)
+  purchasePrice   Float
+  additionalCost  Float    @default(0)
+  repairCost      Float    @default(0)
+  landedCost      Float    @default(0)
+  sellingPrice    Float    @default(0)
+  warrantyMonths  Int?
+
+  purchase        Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  product         Product? @relation(fields: [productId], references: [id])
+  mobiles         MobileInventory[]
+}
+
+// ============================================================
+// SALES (POS)
+// ============================================================
+
+model Sale {
+  id              String   @id @default(cuid())
+  invoiceNumber   String   @unique
+  customerId      String?
+  customerName    String
+  customerPhone   String?
+  customerCnic    String?
+  customerAddress String?
+  date            DateTime @default(now())
+  saleType        String   @default("CASH") // CASH, INSTALLMENT
+  subtotal        Float    @default(0)
+  discount        Float    @default(0)
+  tax             Float    @default(0)
+  serviceCharges  Float    @default(0)
+  deliveryCharges Float    @default(0)
+  otherCharges    Float    @default(0)
+  totalAmount     Float    @default(0)
+  paidAmount      Float    @default(0)
+  remainingAmount Float    @default(0)
+  paymentMethod   String   @default("CASH")
+  accountType     String   @default("CASH")
+  cashierId       String?
+  employeeId      String?  // Salesperson who made the sale (for commission tracking)
+  status          String   @default("COMPLETED") // COMPLETED, RETURNED, CANCELLED, PARTIAL_RETURN
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  customer        Customer? @relation(fields: [customerId], references: [id])
+  cashier         User?     @relation("SaleCashier", fields: [cashierId], references: [id])
+  employee        Employee? @relation(fields: [employeeId], references: [id])
+  items           SaleItem[]
+  payments        CustomerPayment[]
+  installments    InstallmentContract[]
+  returns         Return[]
+  mobiles         MobileInventory[]
+}
+
+model SaleItem {
+  id              String   @id @default(cuid())
+  saleId          String
+  productId       String?
+  itemName        String
+  imei            String?
+  quantity        Int      @default(1)
+  unitPrice       Float
+  discount        Float    @default(0)
+  tax             Float    @default(0)
+  total           Float
+  costPrice       Float    @default(0) // for profit calc
+  isImeiTracked   Boolean  @default(false)
+
+  sale            Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product         Product? @relation(fields: [productId], references: [id])
+  mobiles         MobileInventory[]
+}
+
+// ============================================================
+// INSTALLMENTS / QIST
+// ============================================================
+
+model InstallmentContract {
+  id              String   @id @default(cuid())
+  contractNumber  String   @unique
+  customerId      String
+  saleId          String
+  mobileId        String?
+  imei            String?
+  mobileName      String
+  totalAmount     Float    // total contract amount including all charges
+  advancePayment  Float    @default(0)
+  remainingAmount Float
+  installmentAmount Float
+  frequency       String   @default("MONTHLY") // DAILY, WEEKLY, BIWEEKLY, MONTHLY, CUSTOM
+  customDays      Int?     // for custom frequency
+  numberOfInstallments Int
+  startDate       DateTime
+  dueDay          Int?     // day of month/week
+  endDate         DateTime?
+  completionDate  DateTime?
+  status          String   @default("ACTIVE") // ACTIVE, COMPLETED, DEFAULTED, CANCELLED
+  lateFeeType     String   @default("FIXED")
+  lateFeeValue    Float    @default(0)
+  processingFee   Float    @default(0)
+  documentationFee Float   @default(0)
+  deliveryFee     Float    @default(0)
+  otherCharges    Float    @default(0)
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  customer        Customer @relation(fields: [customerId], references: [id])
+  sale            Sale     @relation(fields: [saleId], references: [id])
+  mobile          MobileInventory? @relation(fields: [mobileId], references: [id])
+  schedule        InstallmentSchedule[]
+  payments        InstallmentPayment[]
+  customerPayments CustomerPayment[]
+}
+
+model InstallmentSchedule {
+  id              String   @id @default(cuid())
+  contractId      String
+  installmentNumber Int
+  dueDate         DateTime
+  amount          Float    // scheduled amount
+  paidAmount      Float    @default(0)
+  lateFee         Float    @default(0)
+  totalDue        Float    @default(0)
+  status          String   @default("UPCOMING") // UPCOMING, DUE_SOON, DUE_TODAY, PAID, PARTIALLY_PAID, OVERDUE, WAIVED, CANCELLED
+  paidDate        DateTime?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  contract        InstallmentContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  payments        InstallmentPayment[]
+}
+
+model InstallmentPayment {
+  id              String   @id @default(cuid())
+  receiptNumber   String   @unique
+  contractId      String
+  scheduleId      String?
+  customerId      String
+  amount          Float
+  lateFee         Float    @default(0)
+  totalPaid       Float
+  paymentMethod   String   @default("CASH")
+  accountType     String   @default("CASH")
+  collectedById   String?
+  reference       String?
+  notes           String?
+  date            DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  contract        InstallmentContract @relation(fields: [contractId], references: [id])
+  schedule        InstallmentSchedule? @relation(fields: [scheduleId], references: [id])
+  customer        Customer @relation(fields: [customerId], references: [id])
+  collectedBy     User?    @relation("PaymentCollector", fields: [collectedById], references: [id])
+}
+
+// ============================================================
+// EXPENSES
+// ============================================================
+
+model ExpenseCategory {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  expenses    Expense[]
+}
+
+model Expense {
+  id            String   @id @default(cuid())
+  categoryId    String
+  amount        Float
+  date          DateTime @default(now())
+  paymentMethod String   @default("CASH")
+  accountType   String   @default("CASH")
+  description   String?
+  attachment    String?
+  userId        String?
+  createdAt     DateTime @default(now())
+
+  category      ExpenseCategory @relation(fields: [categoryId], references: [id])
+  user          User?    @relation(fields: [userId], references: [id])
+}
+
+// ============================================================
+// RETURNS & EXCHANGES
+// ============================================================
+
+model Return {
+  id              String   @id @default(cuid())
+  returnNumber    String   @unique
+  saleId          String
+  customerId      String?
+  returnType      String   @default("FULL") // FULL, PARTIAL, EXCHANGE, WARRANTY, DAMAGED
+  refundAmount    Float    @default(0)
+  exchangeMobileId String?
+  exchangeValue   Float    @default(0)
+  newMobileId     String?
+  newValue        Float    @default(0)
+  additionalPayment Float  @default(0)
+  reason          String?
+  date            DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  sale            Sale     @relation(fields: [saleId], references: [id])
+  items           ReturnItem[]
+}
+
+model ReturnItem {
+  id            String   @id @default(cuid())
+  returnId      String
+  saleItemId    String?
+  mobileId      String?
+  productName   String
+  quantity      Int      @default(1)
+  refundAmount  Float
+  returnReason  String?
+
+  return        Return   @relation(fields: [returnId], references: [id], onDelete: Cascade)
+}
+
+// ============================================================
+// STOCK MOVEMENTS & ADJUSTMENTS
+// ============================================================
+
+model StockMovement {
+  id            String   @id @default(cuid())
+  productId     String?
+  mobileId      String?
+  movementType  String   // PURCHASE, SALE, RETURN, ADJUSTMENT, DAMAGE, LOSS, FOUND, OPENING, TRANSFER
+  quantity      Int      @default(0) // for accessories
+  previousQty   Int      @default(0)
+  newQty        Int      @default(0)
+  reason        String?
+  reference     String?
+  userId        String?
+  date          DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  product       Product? @relation(fields: [productId], references: [id])
+  user          User?    @relation(fields: [userId], references: [id])
+}
+
+// ============================================================
+// CASH & BANK ACCOUNTS
+// ============================================================
+
+model CashAccount {
+  id            String   @id @default(cuid())
+  name          String   @unique
+  accountType   String   @default("CASH") // CASH, BANK, CARD, JAZZCASH, EASYPAISA, ONLINE, OTHER
+  openingBalance Float   @default(0)
+  currentBalance Float   @default(0)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  transactions  CashTransaction[]
+}
+
+model CashTransaction {
+  id            String   @id @default(cuid())
+  accountId     String
+  type          String   // CREDIT, DEBIT
+  amount        Float
+  category      String   // SALE, PURCHASE, EXPENSE, INSTALLMENT, SUPPLIER_PAYMENT, CUSTOMER_PAYMENT, REFUND, OTHER, ADJUSTMENT
+  reference     String?
+  description   String?
+  balanceAfter  Float
+  date          DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  account       CashAccount @relation(fields: [accountId], references: [id])
+}
+
+// ============================================================
+// TAXES & ADDITIONAL CHARGES (configurable templates)
+// ============================================================
+
+model Tax {
+  id          String   @id @default(cuid())
+  name        String
+  rate        Float
+  type        String   @default("PERCENTAGE") // PERCENTAGE, FIXED
+  appliesTo   String   @default("SALE") // SALE, PURCHASE, BOTH
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model AdditionalCharge {
+  id          String   @id @default(cuid())
+  name        String
+  amount      Float    @default(0)
+  type        String   @default("FIXED") // FIXED, PERCENTAGE
+  appliesTo   String   @default("SALE") // SALE, PURCHASE, INSTALLMENT
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+// ============================================================
+// EMPLOYEES
+// ============================================================
+
+model Employee {
+  id            String   @id @default(cuid())
+  name          String
+  phone         String?
+  cnic          String?
+  address       String?
+  jobRole       String?
+  joiningDate   DateTime @default(now())
+  salary        Float    @default(0)
+  commissionRate Float   @default(0) // percentage
+  status        String   @default("ACTIVE") // ACTIVE, INACTIVE, TERMINATED
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  attendance    EmployeeAttendance[]
+  sales         Sale[]
+}
+
+model EmployeeAttendance {
+  id            String   @id @default(cuid())
+  employeeId    String
+  date          DateTime
+  checkIn       DateTime?
+  checkOut      DateTime?
+  status        String   @default("PRESENT") // PRESENT, ABSENT, LEAVE, LATE, HALF_DAY
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+// ============================================================
+// NOTIFICATIONS & AUDIT LOG
+// ============================================================
+
+model Notification {
+  id            String   @id @default(cuid())
+  type          String   // INSTALLMENT_DUE, OVERDUE, LOW_STOCK, SUPPLIER_DUE, CUSTOMER_DUE, WARRANTY_EXPIRY, BACKUP_REMINDER, LOW_CASH, SYSTEM
+  title         String
+  message       String
+  priority      String   @default("INFO") // INFO, WARNING, CRITICAL
+  isRead        Boolean  @default(false)
+  referenceId   String?
+  referenceType String?
+  createdAt     DateTime @default(now())
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  userId        String?
+  userName      String?
+  action        String   // LOGIN, SALE_CREATED, SALE_EDITED, SALE_CANCELLED, PURCHASE_CREATED, PAYMENT_RECEIVED, EXPENSE_ADDED, INSTALLMENT_CHANGED, DISCOUNT_APPLIED, PRICE_CHANGED, STOCK_ADJUSTED, RETURN_PROCESSED, BACKUP_CREATED, RESTORE_DONE, SETTINGS_CHANGED
+  entity        String?
+  entityId      String?
+  oldValue      String?
+  newValue      String?
+  description   String?
+  ipAddress     String?
+  createdAt     DateTime @default(now())
+
+  user          User?    @relation(fields: [userId], references: [id])
+}
+
+// ============================================================
+// BACKUPS
+// ============================================================
+
+model Backup {
+  id            String   @id @default(cuid())
+  filename      String
+  fileSize      Int
+  backupType    String   @default("MANUAL") // MANUAL, AUTO, EXIT, DAILY
+  status        String   @default("SUCCESS") // SUCCESS, FAILED
+  notes         String?
+  createdAt     DateTime @default(now())
+}

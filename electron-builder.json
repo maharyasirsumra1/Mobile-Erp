@@ -1,0 +1,61 @@
+{
+  "appId": "com.mobileshop.erp",
+  "productName": "Mobile Shop ERP",
+  "copyright": "Copyright © 2026",
+  "npmRebuild": false,
+  "asar": true,
+  "compression": "maximum",
+  "directories": {
+    "output": "dist-electron",
+    "buildResources": "electron"
+  },
+  "files": [
+    "package.json",
+    "electron/**",
+    "!.next/standalone/**",
+    "!node_modules/**",
+    "!**/*.map",
+    "!**/*.md",
+    "!**/*.d.ts",
+    "!**/node_modules/*/{test,tests,doc,docs,example,examples,coverage}/**"
+  ],
+  "extraResources": [
+    {
+      "from": ".next/standalone",
+      "to": "next-standalone"
+    },
+    {
+      "from": "prisma/db",
+      "to": "db",
+      "filter": ["custom.db"]
+    }
+  ],
+  "win": {
+    "target": [
+      { "target": "nsis", "arch": ["x64"] }
+    ],
+    "icon": "electron/icon.png"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Mobile Shop ERP"
+  },
+  "mac": {
+    "target": [
+      { "target": "dmg", "arch": ["x64", "arm64"] }
+    ],
+    "icon": "electron/icon.png",
+    "category": "public.app-category.business"
+  },
+  "linux": {
+    "target": [
+      { "target": "AppImage", "arch": ["x64"] }
+    ],
+    "icon": "electron/icon.png",
+    "category": "Office"
+  },
+  "publish": null
+}
