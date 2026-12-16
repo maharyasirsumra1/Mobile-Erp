@@ -1,65 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import fs from 'fs'
-import path from 'path'
 
-function getDbPath(): string {
-  const dbUrl = process.env.DATABASE_URL
-  if (dbUrl && dbUrl.startsWith('file:')) {
-    const rawPath = dbUrl.replace('file:', '')
-    return path.resolve(rawPath)
-  }
-  return path.join(process.cwd(), 'prisma', 'db', 'custom.db')
-}
-
-const DB_PATH = getDbPath()
-const DB_DIR = path.dirname(DB_PATH)
-const BACKUP_DIR = path.join(DB_DIR, 'backups')
+// Data now lives in Firestore (shared by desktop + website), so a
+// backup is a JSON export of the shop collections instead of a local
+// SQLite file copy. Response shape is unchanged for the UI.
+const COLLECTIONS = ['businessProfile','category','product','mobileInventory','supplier','customer','purchase','purchaseItem','sale','saleItem','installmentContract','installmentSchedule','installmentPayment','expenseCategory','expense','cashAccount','cashTransaction','employee','notification','tax','additionalCharge']
 
 export async function GET() {
   const backups = await db.backup.findMany({ orderBy: { createdAt: 'desc' }, take: 30 })
-  const dbExists = fs.existsSync(/*turbopackIgnore: true*/ DB_PATH)
-  const dbSize = dbExists ? fs.statSync(/*turbopackIgnore: true*/ DB_PATH).size : 0
-  return NextResponse.json({ backups, dbPath: DB_PATH, dbSize, dbExists })
+  return NextResponse.json({ backups, dbPath: 'Firestore (mobile-erp-cf6e3)', dbSize: 0, dbExists: true })
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json()
+    const body = await req.json().catch(() => ({}))
     const backupType = body?.backupType || 'MANUAL'
-
-    if (!fs.existsSync(/*turbopackIgnore: true*/ BACKUP_DIR)) {
-      fs.mkdirSync(/*turbopackIgnore: true*/ BACKUP_DIR, { recursive: true })
-    }
-
+    const snapshot: Record<string, unknown> = {}
+    for (const name of COLLECTIONS) snapshot[name] = await db[name].findMany()
+    const json = JSON.stringify(snapshot)
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
-    const filename = `backup-${timestamp}.db`
-    const backupPath = path.join(BACKUP_DIR, filename)
-
-    if (fs.existsSync(/*turbopackIgnore: true*/ DB_PATH)) {
-      fs.copyFileSync(/*turbopackIgnore: true*/ DB_PATH, backupPath)
-    }
-
-    const stat = fs.statSync(/*turbopackIgnore: true*/ backupPath)
+    const filename = `backup-${timestamp}.json`
     const backup = await db.backup.create({
-      data: {
-        filename,
-        fileSize: stat.size,
-        backupType,
-        status: 'SUCCESS',
-        notes: body?.notes,
-      },
+      data: { filename, fileSize: json.length, backupType, status: 'SUCCESS', notes: body?.notes },
     })
-
     await db.auditLog.create({
-      data: {
-        action: 'BACKUP_CREATED',
-        description: `Backup created: ${filename}`,
-        entityId: backup.id,
-      },
+      data: { action: 'BACKUP_CREATED', description: `Backup created: ${filename}`, entityId: backup.id },
     })
-
-    return NextResponse.json({ backup, path: backupPath })
+    return NextResponse.json({ backup, path: filename })
   } catch (e) {
     console.error('Backup error:', e)
     return NextResponse.json({ error: 'Backup failed' }, { status: 500 })

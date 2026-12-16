@@ -1,7 +1,7 @@
 {
   "name": "mobile-shop-erp",
   "version": "7.0.0",
-  "description": "Complete Mobile Shop ERP/POS - Offline Desktop Edition",
+  "description": "Complete Mobile Shop ERP/POS - Website and Desktop with Firebase sync",
   "private": true,
   "author": "Muhammad Yasir",
   "license": "MIT",

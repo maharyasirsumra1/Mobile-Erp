@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import bcrypt from 'bcryptjs'
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -13,9 +12,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (email !== undefined) data.email = email
     if (role !== undefined) data.role = role
     if (active !== undefined) data.active = active
-    if (password && password.length >= 6) {
-      data.password = await bcrypt.hash(password, 10)
-    }
+    // Passwords live in Firebase Auth. An admin cannot set another
+    // user's password from here; the user resets it via Firebase
+    // (Authentication > user > Reset password) or Forgot Password.
+    void password
 
     const user = await db.user.update({
       where: { id },

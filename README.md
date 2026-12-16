@@ -55,3 +55,22 @@ npm run electron:build:linux   # Linux installer
 ## Author
 
 **Muhammad Yasir** - [GitHub](https://github.com/maharyasirsumra1)
+
+## Firebase Sync (Desktop + Website Same Data)
+
+Desktop application and website both use the same Firebase project
+**Mobile ERP** (`mobile-erp-cf6e3`): Firebase Authentication for login
+and Cloud Firestore as the single database, so a sale, purchase or
+customer added in one place appears in the other.
+
+One-time setup in Firebase Console:
+1. Authentication > Get started > enable **Email/Password**, then add
+   the owner user (Authentication > Users > Add user). First login
+   creates the SUPER_ADMIN profile automatically.
+2. Firestore Database > Create database > **Production mode**.
+3. Firestore > Rules: paste `firestore.rules` from this repo and Publish.
+4. Deploy the website on Vercel from this repo (no env vars required;
+   Firebase web config defaults are in `src/lib/firebase.ts`).
+5. Build the desktop app with `npm run electron:build:win`.
+
+No card is required; the free Spark plan covers Auth + Firestore.

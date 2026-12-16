@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getSession, createSession } from '@/lib/auth'
+import { getSession, createSession, verifyCredentials } from '@/lib/auth'
 
 export async function GET() {
   try {
@@ -27,28 +27,20 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanEmail = String(email).trim().toLowerCase()
-    const user = await db.user.findFirst({
-      where: {
-        email: cleanEmail,
-      },
-    })
-
-    if (!user || !user.active) {
+    let user
+    try {
+      user = await verifyCredentials(cleanEmail, password)
+    } catch {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })
     }
-
-    const bcrypt = await import('bcryptjs')
-    const valid = await bcrypt.compare(password, user.password)
-    if (!valid) {
+    if (!user) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })
     }
-
-    const session = await createSession({
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-    })
+    const session = await createSession(
+      { id: user.id, email: user.email, name: user.name, role: user.role },
+      user.idToken,
+      user.refreshToken,
+    )
 
     return NextResponse.json({ user: session })
   } catch (e: any) {

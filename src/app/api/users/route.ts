@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import bcrypt from 'bcryptjs'
+import { firebaseSignUp } from '@/lib/firebase'
 
 export async function GET() {
   const users = await db.user.findMany({
@@ -35,13 +35,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Email already in use' }, { status: 400 })
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10)
+    const auth = await firebaseSignUp(String(email).trim().toLowerCase(), password)
     const user = await db.user.create({
       data: {
+        id: auth.localId,
         name,
-        email,
-        password: hashedPassword,
+        email: String(email).trim().toLowerCase(),
         role: role || 'CASHIER',
+        active: true,
       },
       select: {
         id: true,

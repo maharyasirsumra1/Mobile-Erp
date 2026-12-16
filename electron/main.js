@@ -27,6 +27,8 @@ async function clearLaunchSession() {
   try {
     await Promise.all([
       session.defaultSession.cookies.remove(URL, 'mserp_session'),
+      session.defaultSession.cookies.remove(URL, 'mserp_idtoken'),
+      session.defaultSession.cookies.remove(URL, 'mserp_refresh'),
       // Remove the cookie used by installers from before we moved to IPv4.
       session.defaultSession.cookies.remove(`http://localhost:${PORT}`, 'mserp_session'),
     ])

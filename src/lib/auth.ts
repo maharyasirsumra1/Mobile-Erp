@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
-import bcrypt from 'bcryptjs'
+import { firebaseSignIn } from '@/lib/firebase'
+import { dbWithToken } from '@/lib/db'
 import { cookies } from 'next/headers'
 
 export interface SessionUser {
@@ -12,7 +13,7 @@ export interface SessionUser {
 const SESSION_COOKIE = 'mserp_session'
 const SESSION_DURATION = 7 * 24 * 60 * 60 // 7 days in seconds
 
-export async function createSession(user: { id: string; email: string; name: string; role: string }) {
+export async function createSession(user: { id: string; email: string; name: string; role: string }, idToken?: string, refreshToken?: string) {
   const payload = {
     id: user.id,
     email: user.email,
@@ -30,8 +31,15 @@ export async function createSession(user: { id: string; email: string; name: str
     path: '/',
   })
 
+  if (idToken) {
+    cookieStore.set('mserp_idtoken', idToken, { httpOnly: true, secure: false, sameSite: 'lax', maxAge: SESSION_DURATION, path: '/' })
+  }
+  if (refreshToken) {
+    cookieStore.set('mserp_refresh', refreshToken, { httpOnly: true, secure: false, sameSite: 'lax', maxAge: SESSION_DURATION, path: '/' })
+  }
+  const scopedDb = idToken ? dbWithToken(idToken) : db
   try {
-    await db.user.update({
+    await scopedDb.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
     })
@@ -40,7 +48,7 @@ export async function createSession(user: { id: string; email: string; name: str
   }
 
   try {
-    await db.auditLog.create({
+    await scopedDb.auditLog.create({
       data: {
         userId: user.id,
         userName: user.name,
@@ -78,12 +86,30 @@ export async function getSession(): Promise<SessionUser | null> {
 export async function destroySession() {
   const cookieStore = await cookies()
   cookieStore.delete(SESSION_COOKIE)
+  cookieStore.delete('mserp_idtoken')
+  cookieStore.delete('mserp_refresh')
 }
 
 export async function verifyCredentials(email: string, password: string) {
-  const user = await db.user.findUnique({ where: { email } })
-  if (!user || !user.active) return null
-  const valid = await bcrypt.compare(password, user.password)
-  if (!valid) return null
-  return user
+  const auth = await firebaseSignIn(email, password)
+  const scopedDb = dbWithToken(auth.idToken)
+  let user = await scopedDb.user.findUnique({ where: { id: auth.localId } })
+  if (!user) {
+    // First login of an account created in Firebase Console / User
+    // Management: create its profile. The very first profile is the
+    // shop owner (SUPER_ADMIN); later ones default to CASHIER until
+    // an admin changes the role in User Management.
+    const existing = await scopedDb.user.findMany({ take: 1 })
+    user = await scopedDb.user.create({
+      data: {
+        id: auth.localId,
+        email,
+        name: email.split('@')[0],
+        role: existing.length === 0 ? 'SUPER_ADMIN' : 'CASHIER',
+        active: true,
+      },
+    })
+  }
+  if (!user.active) return null
+  return { ...user, idToken: auth.idToken, refreshToken: auth.refreshToken }
 }
