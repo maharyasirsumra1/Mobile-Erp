@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Printer, CheckCircle2, Plus, History } from 'lucide-react'
-import { formatCurrency, formatDateTime } from '@/lib/helpers'
+import { formatCurrency, formatDateTime, SHOP, printDocument, setCurrencySymbol } from '@/lib/helpers'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 
@@ -34,13 +34,11 @@ export default function ReceiptPrint({ sale, onNewSale, onShowHistory }: { sale:
   useEffect(() => {
     fetch('/api/settings')
       .then((res) => res.json())
-      .then((data) => setProfile(data.profile || null))
+      .then((data) => { setProfile(data.profile || null); setCurrencySymbol(data.profile?.currencySymbol) })
       .catch(() => {})
   }, [])
 
-  const handlePrint = () => {
-    window.print()
-  }
+  const handlePrint = () => { void printDocument(`Invoice-${sale.invoiceNumber}.pdf`, false) }
 
   const handleCopyInvoice = () => {
     navigator.clipboard.writeText(sale.invoiceNumber)
@@ -88,15 +86,15 @@ export default function ReceiptPrint({ sale, onNewSale, onShowHistory }: { sale:
 
 function ReceiptContent({ sale, profile }: { sale: ReceiptSale; profile?: any }) {
   const shop = {
-    name: profile?.shopName || 'Mobile World',
-    address: profile?.address || 'Main Bazaar, Karachi, Pakistan',
-    phone: profile?.phone || '0300-1234567',
+    name: profile?.shopName && !['My Mobile Shop', 'Mobile World'].includes(profile.shopName) ? profile.shopName : SHOP.name,
+    address: profile?.address && profile.address !== 'Main Bazaar, Karachi, Pakistan' ? profile.address : SHOP.address,
+    phone: profile?.phone && profile.phone !== '0300-1234567' ? profile.phone : SHOP.phone,
     logo: profile?.logo || '/logo.png',
     footer: profile?.receiptFooter || 'Goods once sold are not returnable without receipt.',
   }
 
   return (
-    <div className="p-4 font-mono text-xs" style={{ width: '80mm' }}>
+    <div className="p-4 font-mono text-xs w-full max-w-[80mm] box-border overflow-hidden mx-auto">
       {/* Shop Header */}
       <div className="text-center mb-3">
         <img src={shop.logo} alt="Shop logo" className="mx-auto mb-2 max-h-14 max-w-[55mm] object-contain" />

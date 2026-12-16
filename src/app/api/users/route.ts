@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { requireAdmin } from '@/lib/auth'
 import { firebaseSignUp } from '@/lib/firebase'
 
 export async function GET() {
+  if (!(await requireAdmin())) return NextResponse.json({ error: 'Only Admin can do this' }, { status: 403 })
   const users = await db.user.findMany({
     orderBy: { createdAt: 'desc' },
     select: {
@@ -19,6 +21,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  if (!(await requireAdmin())) return NextResponse.json({ error: 'Only Admin can do this' }, { status: 403 })
   try {
     const body = await req.json()
     const { name, email, password, role } = body

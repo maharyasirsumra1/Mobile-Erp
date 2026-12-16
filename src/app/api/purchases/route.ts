@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { validateImeiList, digitsOnly } from '@/lib/validation'
+import { generateSku } from '@/lib/helpers'
 import { generateInvoiceNumber } from '@/lib/helpers'
 
 export async function GET(req: NextRequest) {
@@ -50,6 +52,9 @@ export async function POST(req: NextRequest) {
   if (!items || items.length === 0) {
     return NextResponse.json({ error: 'No items in purchase' }, { status: 400 })
   }
+  const invalidImei = validateImeiList(items.flatMap((it: any) => [it.imei1, it.imei2, ...String(it.imeiList || '').split(/\s+/)]))
+  if (invalidImei) return NextResponse.json({ error: invalidImei }, { status: 400 })
+  for (const it of items) { if (it.imei1) it.imei1 = digitsOnly(it.imei1); if (it.imei2) it.imei2 = digitsOnly(it.imei2) }
 
   // Calculate totals
   const subtotal = items.reduce((sum: number, it: any) => sum + (Number(it.purchasePrice) + Number(it.additionalCost || 0) + Number(it.repairCost || 0)) * Number(it.quantity), 0)
@@ -125,6 +130,7 @@ export async function POST(req: NextRequest) {
           product = await tx.product.create({
             data: {
               name: `${it.brand} ${it.model}`,
+              sku: generateSku([it.brand, it.model, it.variant, it.color]),
               brand: it.brand,
               model: it.model,
               variant: it.variant,

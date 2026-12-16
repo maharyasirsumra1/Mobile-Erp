@@ -32,7 +32,7 @@ const colorMap: Record<string, { gradient: string; soft: string; text: string; b
   yellow: { gradient: 'from-yellow-500 to-amber-600', soft: 'bg-yellow-50', text: 'text-yellow-700', bar: 'bg-yellow-500', glow: 'shadow-yellow-500/15' },
 }
 
-export default function StatCard({ title, value, subtitle, icon: Icon, color = 'emerald', trend, isCurrency, symbol = 'Rs.', onClick }: StatCardProps) {
+export default function StatCard({ title, value, subtitle, icon: Icon, color = 'emerald', trend, isCurrency, symbol, onClick }: StatCardProps) {
   const c = colorMap[color] || colorMap.emerald
   const displayValue = isCurrency ? formatCurrency(typeof value === 'number' ? value : 0, symbol) : value
 

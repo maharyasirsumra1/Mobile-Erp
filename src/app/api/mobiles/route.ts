@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { validateFields, validateImeiList } from '@/lib/validation'
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
@@ -83,6 +84,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const body = await req.json()
+  const invalid = validateFields(body, { imei: ['imei1', 'imei2'] })
+  if (invalid) return NextResponse.json({ error: invalid }, { status: 400 })
   const nullIfEmpty = (v: any) => (v === '' || v === undefined ? null : v)
   const mobile = await db.mobileInventory.create({
     data: {

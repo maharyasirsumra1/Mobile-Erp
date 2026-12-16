@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { validateFields, validateImeiList } from '@/lib/validation'
 import { startOfMonthPKT } from '@/lib/datetime'
 
 export async function GET() {
@@ -23,42 +24,32 @@ export async function GET() {
     },
   })
 
-  // Compute sales stats per employee
-  const employeesWithStats = await Promise.all(
-    employees.map(async (e) => {
-      const salesAgg = await db.sale.aggregate({
-        where: { employeeId: e.id, status: { in: ['COMPLETED', 'PARTIAL_RETURN'] } },
-        _sum: { totalAmount: true },
-        _count: true,
-      })
-      const totalSalesAmount = salesAgg._sum.totalAmount || 0
-      const totalSalesCount = salesAgg._count
-      const commission = totalSalesAmount * (e.commissionRate / 100)
-
-      // This month's sales
-      const monthStart = startOfMonthPKT()
-      const monthAgg = await db.sale.aggregate({
-        where: { employeeId: e.id, status: { in: ['COMPLETED', 'PARTIAL_RETURN'] }, date: { gte: monthStart } },
-        _sum: { totalAmount: true },
-        _count: true,
-      })
-
-      return {
-        ...e,
-        totalSalesAmount,
-        totalSalesCount,
-        commissionEarned: commission,
-        monthSalesAmount: monthAgg._sum.totalAmount || 0,
-        monthSalesCount: monthAgg._count,
-      }
-    })
-  )
+  const monthStart = startOfMonthPKT()
+  const allSales = await db.sale.findMany({
+    where: { status: { in: ['COMPLETED', 'PARTIAL_RETURN'] } },
+    select: { employeeId: true, totalAmount: true, date: true },
+  })
+  const employeesWithStats = employees.map((e) => {
+    const mine = allSales.filter((x: any) => x.employeeId === e.id)
+    const totalSalesAmount = mine.reduce((a: number, x: any) => a + x.totalAmount, 0)
+    const month = mine.filter((x: any) => new Date(x.date) >= monthStart)
+    return {
+      ...e,
+      totalSalesAmount,
+      totalSalesCount: mine.length,
+      commissionEarned: totalSalesAmount * (e.commissionRate / 100),
+      monthSalesAmount: month.reduce((a: number, x: any) => a + x.totalAmount, 0),
+      monthSalesCount: month.length,
+    }
+  })
 
   return NextResponse.json({ employees: employeesWithStats })
 }
 
 export async function POST(req: NextRequest) {
   const body = await req.json()
+  const invalid = validateFields(body, { phone: ['phone'], cnic: ['cnic'] })
+  if (invalid) return NextResponse.json({ error: invalid }, { status: 400 })
   const employee = await db.employee.create({
     data: {
       name: body.name,

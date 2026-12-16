@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   // Send actions back to main process
   sendAction: (action) => ipcRenderer.send('renderer-action', action),
+  // Native print / save-as-PDF (window.print showed a blank preview)
+  printDocument: (opts) => ipcRenderer.invoke('print-document', opts),
   // App info
   isElectron: true,
   platform: process.platform,

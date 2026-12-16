@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { formatCurrency, formatDate, dateInputValue } from '@/lib/helpers'
+import { formatCurrency, getCurrencySymbol, formatDate, dateInputValue } from '@/lib/helpers'
 import { Plus, Search, Receipt, Calendar, Wallet, DollarSign, TrendingDown } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -105,7 +105,7 @@ export default function Expenses() {
                     margin={{ top: 5, right: 30, bottom: 5, left: 80 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-                    <XAxis type="number" tick={{ fontSize: 10, fill: '#64748b' }} tickFormatter={(v: number) => `Rs. ${(v / 1000).toFixed(0)}k`} />
+                    <XAxis type="number" tick={{ fontSize: 10, fill: '#64748b' }} tickFormatter={(v: number) => `${getCurrencySymbol()} ${(v / 1000).toFixed(0)}k`} />
                     <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fill: '#475569' }} width={80} />
                     <Tooltip formatter={(v: number) => [formatCurrency(v), 'Amount']} contentStyle={{ borderRadius: '8px', fontSize: '11px', border: '1px solid #e2e8f0' }} cursor={{ fill: '#f1f5f9' }} />
                     <Bar dataKey="value" radius={[0, 6, 6, 0]}>
@@ -277,7 +277,7 @@ function ExpenseForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
           {/* Amount + Date */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label className="form-label">Amount (Rs.)</Label>
+              <Label className="form-label">Amount ({getCurrencySymbol()})</Label>
               <Input
                 type="number"
                 value={form.amount}

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { validateFields, validateImeiList, digitsOnly } from '@/lib/validation'
 import { generateInvoiceNumber } from '@/lib/helpers'
 
 export async function GET(req: NextRequest) {
@@ -38,6 +39,12 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const body = await req.json()
+  const invalidCustomer = validateFields(body, { phone: ['customerPhone'], cnic: ['customerCnic'] },
+    body.saleType === 'INSTALLMENT' ? ['customerPhone', 'customerCnic'] : [])
+  if (invalidCustomer) return NextResponse.json({ error: invalidCustomer }, { status: 400 })
+  const invalidImei = validateImeiList((body.items || []).filter((it: any) => it.isImeiTracked).map((it: any) => it.imei))
+  if (invalidImei) return NextResponse.json({ error: invalidImei }, { status: 400 })
+  for (const it of body.items || []) if (it.imei) it.imei = digitsOnly(it.imei)
   const {
     customerId,
     customerName,

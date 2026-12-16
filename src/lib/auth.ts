@@ -134,3 +134,13 @@ export async function verifyIdToken(idToken: string, refreshToken?: string) {
   const account = await firebaseLookup(idToken)
   return profileForAuth({ localId: account.localId, idToken, refreshToken }, account.email)
 }
+
+// Admin (SUPER_ADMIN / ADMIN) has full access and can change anything;
+// critical changes (settings, users, backup) are admin-only.
+export function isAdminRole(role?: string | null): boolean {
+  return role === 'SUPER_ADMIN' || role === 'ADMIN'
+}
+export async function requireAdmin(): Promise<SessionUser | null> {
+  const session = await getSession()
+  return session && isAdminRole(session.role) ? session : null
+}

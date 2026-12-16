@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from 'sonner'
+import { validateFields, isValidImei, IMEI_ERROR, digitsOnly } from '@/lib/validation'
 
 const TYPE_COLORS: Record<string, string> = {
   REGULAR: 'bg-blue-100 text-blue-700',
@@ -169,6 +170,7 @@ function CustomerForm({ customer, onClose, onSaved }: { customer: any; onClose: 
 
   const handleSave = async () => {
     if (!form.name) { toast.error('Name is required'); return }
+    const invalid = validateFields(form, { phone: ['phone','alternatePhone','whatsapp'], cnic: ['cnic'] }); if (invalid) { toast.error(invalid); return }
     setSaving(true)
     try {
       const url = customer ? `/api/customers/${customer.id}` : '/api/customers'
@@ -192,10 +194,10 @@ function CustomerForm({ customer, onClose, onSaved }: { customer: any; onClose: 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div><Label>Name *</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
           <div><Label>Father/Guardian Name</Label><Input value={form.fatherName} onChange={(e) => setForm({ ...form, fatherName: e.target.value })} /></div>
-          <div><Label>CNIC</Label><Input value={form.cnic} onChange={(e) => setForm({ ...form, cnic: e.target.value })} placeholder="42101-1234567-1" /></div>
-          <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="0300-1234567" /></div>
-          <div><Label>Alternate Phone</Label><Input value={form.alternatePhone} onChange={(e) => setForm({ ...form, alternatePhone: e.target.value })} /></div>
-          <div><Label>WhatsApp</Label><Input value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} /></div>
+          <div><Label>CNIC</Label><Input inputMode="numeric" maxLength={13} placeholder="13-digit CNIC" value={form.cnic} onChange={(e) => setForm({ ...form, cnic: digitsOnly(e.target.value).slice(0,13) })} /></div>
+          <div><Label>Phone</Label><Input inputMode="numeric" maxLength={11} placeholder="03262630381" value={form.phone} onChange={(e) => setForm({ ...form, phone: digitsOnly(e.target.value).slice(0,11) })} /></div>
+          <div><Label>Alternate Phone</Label><Input inputMode="numeric" maxLength={11} placeholder="03262630381" value={form.alternatePhone} onChange={(e) => setForm({ ...form, alternatePhone: digitsOnly(e.target.value).slice(0,11) })} /></div>
+          <div><Label>WhatsApp</Label><Input inputMode="numeric" maxLength={11} placeholder="03262630381" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: digitsOnly(e.target.value).slice(0,11) })} /></div>
           <div><Label>Email</Label><Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
           <div>
             <Label>Customer Type</Label>

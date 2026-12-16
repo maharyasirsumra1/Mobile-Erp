@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { validateFields, validateImeiList } from '@/lib/validation'
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
@@ -23,35 +24,31 @@ export async function GET(req: NextRequest) {
     },
   })
 
-  const result = await Promise.all(
-    suppliers.map(async (s) => {
-      const txnAgg = await db.supplierTransaction.aggregate({
-        where: { supplierId: s.id },
-        _sum: { amount: true },
-      })
-      const outstanding = (txnAgg._sum.amount || 0) + s.openingBalance
-      const purchasesAgg = await db.purchase.aggregate({
-        where: { supplierId: s.id },
-        _sum: { totalCost: true },
-      })
-      const paymentsAgg = await db.supplierPayment.aggregate({
-        where: { supplierId: s.id },
-        _sum: { amount: true },
-      })
-      return {
-        ...s,
-        outstandingBalance: outstanding,
-        totalPurchases: purchasesAgg._sum.totalCost || 0,
-        totalPaid: paymentsAgg._sum.amount || 0,
-      }
-    })
-  )
+  const [txns, purchases, payments] = await Promise.all([
+    db.supplierTransaction.findMany({ select: { supplierId: true, amount: true } }),
+    db.purchase.findMany({ select: { supplierId: true, totalCost: true } }),
+    db.supplierPayment.findMany({ select: { supplierId: true, amount: true } }),
+  ])
+  const sumBy = (rows: any[], key: string) => {
+    const m = new Map<string, number>()
+    for (const r of rows) m.set(r.supplierId, (m.get(r.supplierId) || 0) + (r[key] || 0))
+    return m
+  }
+  const txnBy = sumBy(txns, 'amount'), purBy = sumBy(purchases, 'totalCost'), payBy = sumBy(payments, 'amount')
+  const result = suppliers.map((sup) => ({
+    ...sup,
+    outstandingBalance: (txnBy.get(sup.id) || 0) + sup.openingBalance,
+    totalPurchases: purBy.get(sup.id) || 0,
+    totalPaid: payBy.get(sup.id) || 0,
+  }))
 
   return NextResponse.json({ suppliers: result })
 }
 
 export async function POST(req: NextRequest) {
   const body = await req.json()
+  const invalid = validateFields(body, { phone: ['phone', 'whatsapp'], cnic: ['cnic'] })
+  if (invalid) return NextResponse.json({ error: invalid }, { status: 400 })
   const nullIfEmpty = (v: any) => (v === '' || v === undefined ? null : v)
   const supplier = await db.supplier.create({
     data: {

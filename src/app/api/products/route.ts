@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { generateSku } from '@/lib/helpers'
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
   const product = await db.product.create({
     data: {
       name: body.name,
-      sku: nullIfEmpty(body.sku),
+      sku: nullIfEmpty(body.sku) || generateSku([body.brand, body.model, body.name, body.color]),
       barcode: nullIfEmpty(body.barcode),
       categoryId: nullIfEmpty(body.categoryId),
       productType: body.productType || 'ACCESSORY',

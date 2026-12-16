@@ -181,10 +181,18 @@
    PRINT - thermal receipts
    ============================================================ */
 @media print {
+  @page { size: A4; margin: 10mm; }
+  html, body { width: 100%; margin: 0; padding: 0; background: #fff !important; }
   body * { visibility: hidden; }
-  .print-receipt, .print-receipt * { visibility: visible; }
-  .print-receipt { position: absolute; left: 0; top: 0; width: 100%; }
+  .print-receipt, .print-receipt *,
+  .print-full-page, .print-full-page * { visibility: visible; }
+  .print-receipt { position: absolute; left: 0; top: 0; width: 80mm; max-width: 100%; }
+  .print-full-page { position: absolute; left: 0; top: 0; width: 100%; max-width: 100%; }
+  .print-full-page table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .print-full-page thead { display: table-header-group; }
+  .print-full-page tr { break-inside: avoid; page-break-inside: avoid; }
   .no-print { display: none !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 input[type='number']::-webkit-outer-spin-button,

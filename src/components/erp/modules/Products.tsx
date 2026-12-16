@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useFetch } from '../ui/helpers'
-import { formatCurrency } from '@/lib/helpers'
+import { formatCurrency, getCurrencySymbol } from '@/lib/helpers'
 import { Search, Plus, Package, Edit, Smartphone, Tag, Percent, TrendingUp, AlertTriangle, DollarSign } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -285,7 +285,7 @@ function ProductForm({ product, categories, onClose, onSaved }: { product: any; 
             )}
             <div className="grid grid-cols-2 gap-2">
               <div><Label className="form-label">Color</Label><Input value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} className="h-9" placeholder="Black" /></div>
-              <div><Label className="form-label">SKU</Label><Input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className="h-9 font-mono" placeholder="SM-A15-BLK" /></div>
+              <div><Label className="form-label">SKU (Auto)</Label><Input value={form.sku} readOnly className="h-9 font-mono bg-slate-50" placeholder="Auto-generated on save" /></div>
             </div>
             {categories.length > 0 && (
               <div>
@@ -306,12 +306,12 @@ function ProductForm({ product, categories, onClose, onSaved }: { product: any; 
             <Label className="text-xs font-bold text-slate-700">3. Pricing</Label>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <Label className="form-label">Default Buy Price (Rs.)</Label>
+                <Label className="form-label">Default Buy Price ({getCurrencySymbol()})</Label>
                 <Input type="number" value={form.purchasePrice || ''} onChange={(e) => setForm({ ...form, purchasePrice: Number(e.target.value) || 0 })} className="h-9" placeholder="0" />
                 <p className="text-[9px] text-slate-500 mt-0.5">Cost when buying from supplier</p>
               </div>
               <div>
-                <Label className="form-label">Default Sell Price (Rs.)</Label>
+                <Label className="form-label">Default Sell Price ({getCurrencySymbol()})</Label>
                 <Input type="number" value={form.retailPrice || ''} onChange={(e) => setForm({ ...form, retailPrice: Number(e.target.value) || 0 })} className="h-9" placeholder="0" />
                 <p className="text-[9px] text-slate-500 mt-0.5">Price shown in POS</p>
               </div>

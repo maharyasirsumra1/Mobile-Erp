@@ -51,9 +51,79 @@ export const USER_ROLES = [
   { value: 'CASHIER', label: 'Cashier' },
 ] as const
 
-export function formatCurrency(amount: number, symbol = 'Rs.'): string {
+// Shop identity shown on every invoice / contract / bill.
+export const SHOP = {
+  name: 'Al Madina Mobile Shop',
+  address: 'Chubara Road Layyah, Pakistan',
+  phone: '03262630381',
+} as const
+
+// Currency is selectable by country in Settings and then applies all
+// around the app (dashboard, POS, reports, receipts, contracts) — not
+// only in one place. The chosen symbol is kept here + localStorage so
+// every formatCurrency() call uses it without prop drilling.
+export const COUNTRY_CURRENCIES = [
+  { country: 'Pakistan', currency: 'PKR', symbol: 'Rs.' },
+  { country: 'India', currency: 'INR', symbol: '₹' },
+  { country: 'United States', currency: 'USD', symbol: '$' },
+  { country: 'United Kingdom', currency: 'GBP', symbol: '£' },
+  { country: 'Eurozone', currency: 'EUR', symbol: '€' },
+  { country: 'UAE', currency: 'AED', symbol: 'د.إ' },
+  { country: 'Saudi Arabia', currency: 'SAR', symbol: 'ر.س' },
+  { country: 'Qatar', currency: 'QAR', symbol: 'ر.ق' },
+  { country: 'Kuwait', currency: 'KWD', symbol: 'د.ك' },
+  { country: 'Oman', currency: 'OMR', symbol: 'ر.ع.' },
+  { country: 'Bahrain', currency: 'BHD', symbol: '.د.ب' },
+  { country: 'Bangladesh', currency: 'BDT', symbol: '৳' },
+  { country: 'Sri Lanka', currency: 'LKR', symbol: 'Rs' },
+  { country: 'Nepal', currency: 'NPR', symbol: 'रू' },
+  { country: 'Afghanistan', currency: 'AFN', symbol: '؋' },
+  { country: 'China', currency: 'CNY', symbol: '¥' },
+  { country: 'Japan', currency: 'JPY', symbol: '¥' },
+  { country: 'Canada', currency: 'CAD', symbol: 'C$' },
+  { country: 'Australia', currency: 'AUD', symbol: 'A$' },
+  { country: 'Malaysia', currency: 'MYR', symbol: 'RM' },
+  { country: 'Singapore', currency: 'SGD', symbol: 'S$' },
+  { country: 'Turkey', currency: 'TRY', symbol: '₺' },
+  { country: 'South Africa', currency: 'ZAR', symbol: 'R' },
+] as const
+
+let activeSymbol = 'Rs.'
+if (typeof window !== 'undefined') {
+  activeSymbol = window.localStorage.getItem('mserp_currency_symbol') || activeSymbol
+}
+export function getCurrencySymbol(): string { return activeSymbol }
+export function setCurrencySymbol(symbol?: string | null) {
+  if (!symbol || symbol === activeSymbol) return
+  activeSymbol = symbol
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem('mserp_currency_symbol', symbol)
+    window.dispatchEvent(new CustomEvent('mserp-currency', { detail: symbol }))
+  }
+}
+
+export function formatCurrency(amount: number, symbol: string = activeSymbol): string {
   if (isNaN(amount)) return `${symbol} 0`
   return `${symbol} ${amount.toLocaleString('en-PK', { maximumFractionDigits: 0 })}`
+}
+
+// Auto-generate a SKU wherever one is used (brand/model/name based).
+export function generateSku(parts: Array<string | null | undefined>): string {
+  const base = parts.filter(Boolean).join(' ').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 18) || 'ITEM'
+  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase()
+  return `${base}-${suffix}`
+}
+
+// Print / PDF that also works inside the desktop (Electron) app, where
+// window.print() showed a blank preview. Desktop uses the native
+// print / save-as-PDF dialog through the preload bridge.
+export async function printDocument(filename = 'document.pdf', downloadPdf = false): Promise<boolean> {
+  const api = typeof window !== 'undefined' ? (window as any).electronAPI : null
+  if (api?.printDocument) {
+    try { return await api.printDocument({ filename, downloadPdf }) } catch { return false }
+  }
+  window.print()
+  return true
 }
 
 export { dateInputValue } from './datetime'

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { validateFields, validateImeiList } from '@/lib/validation'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -33,6 +34,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const body = await req.json()
+  const invalid = validateFields(body, { phone: ['phone', 'alternatePhone', 'whatsapp'], cnic: ['cnic'] })
+  if (invalid) return NextResponse.json({ error: invalid }, { status: 400 })
   const customer = await db.customer.update({
     where: { id },
     data: {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { generateSku } from '@/lib/helpers'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -23,7 +24,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     where: { id },
     data: {
       name: body.name,
-      sku: nullIfEmpty(body.sku),
+      sku: nullIfEmpty(body.sku) || generateSku([body.brand, body.model, body.name, body.color]),
       barcode: nullIfEmpty(body.barcode),
       categoryId: nullIfEmpty(body.categoryId),
       brand: nullIfEmpty(body.brand),

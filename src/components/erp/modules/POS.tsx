@@ -8,9 +8,10 @@ import {
   ScanLine, Keyboard, Hash, Calendar, Eye, BadgeCheck, Download, Printer,
 } from 'lucide-react'
 import { useAppStore, CartItem } from '@/lib/store'
-import { formatCurrency, dateInputValue } from '@/lib/helpers'
+import { formatCurrency, getCurrencySymbol, dateInputValue } from '@/lib/helpers'
 import { getRolePermissions } from '@/lib/permissions'
 import { toast } from 'sonner'
+import { validateFields, isValidImei, IMEI_ERROR, digitsOnly } from '@/lib/validation'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -299,10 +300,11 @@ export default function POS({ userRole = 'SUPER_ADMIN' }: { userRole?: string })
   // Save IMEI to a cart item (inline editing)
   const saveImeiToCartItem = (idx: number, imei: string) => {
     if (!imei.trim()) { toast.error('IMEI is required'); return }
+    if (!isValidImei(imei)) { toast.error(IMEI_ERROR); return }
     // Check for duplicate IMEI in cart
     const dup = cart.find((c, i) => i !== idx && c.imei === imei.trim())
     if (dup) { toast.error('Duplicate IMEI — already in cart'); return }
-    updateCartItem(idx, { imei: imei.trim() })
+    updateCartItem(idx, { imei: digitsOnly(imei) })
     setEditingImeiIdx(null)
     setImeiInput('')
     toast.success('IMEI saved')
@@ -680,7 +682,7 @@ export default function POS({ userRole = 'SUPER_ADMIN' }: { userRole?: string })
                             <Input
                               value={imeiInput}
                               onChange={(e) => setImeiInput(e.target.value)}
-                              placeholder="Enter IMEI number..."
+                              placeholder="13-digit IMEI" inputMode="numeric" maxLength={13}
                               className="h-8 text-xs font-mono"
                               autoFocus
                               onKeyDown={(e) => { if (e.key === 'Enter' && imeiInput.trim()) saveImeiToCartItem(i, imeiInput) }}
@@ -732,7 +734,7 @@ export default function POS({ userRole = 'SUPER_ADMIN' }: { userRole?: string })
                       </span>
                     )}
                     <div className="flex items-center gap-1 ml-auto">
-                      <span className="text-xs text-slate-500">Rs.</span>
+                      <span className="text-xs text-slate-500">{getCurrencySymbol()}</span>
                       {perms.canEditPrice ? (
                         <Input
                           type="number"
@@ -789,7 +791,7 @@ export default function POS({ userRole = 'SUPER_ADMIN' }: { userRole?: string })
             <div className="px-3 pb-2">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <Label className="text-[10px] font-semibold text-slate-600 mb-0.5 block">Discount (Rs.)</Label>
+                  <Label className="text-[10px] font-semibold text-slate-600 mb-0.5 block">Discount ({getCurrencySymbol()})</Label>
                   <Input
                     type="number"
                     value={cartDiscount || ''}
@@ -1112,7 +1114,7 @@ export default function POS({ userRole = 'SUPER_ADMIN' }: { userRole?: string })
                               <Input
                                 value={imeiInput}
                                 onChange={(e) => setImeiInput(e.target.value)}
-                                placeholder="Enter IMEI number..."
+                                placeholder="13-digit IMEI" inputMode="numeric" maxLength={13}
                                 className="h-9 text-sm font-mono"
                                 autoFocus
                                 onKeyDown={(e) => { if (e.key === 'Enter' && imeiInput.trim()) saveImeiToCartItem(i, imeiInput) }}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Printer, Download, CheckCircle2, ArrowLeft, User, Smartphone, CreditCard, DollarSign, Calendar } from 'lucide-react'
-import { formatCurrency, formatDate, formatDateTime } from '@/lib/helpers'
+import { formatCurrency, formatDate, formatDateTime, SHOP, printDocument, setCurrencySymbol } from '@/lib/helpers'
 import { Button } from '@/components/ui/button'
 
 interface InstallmentReceiptProps {
@@ -22,17 +22,12 @@ export default function InstallmentReceipt({ contract, detail, onBack }: Install
   useEffect(() => {
     fetch('/api/settings')
       .then((res) => res.json())
-      .then((data) => setProfile(data.profile || null))
+      .then((data) => { setProfile(data.profile || null); setCurrencySymbol(data.profile?.currencySymbol) })
       .catch(() => {})
   }, [])
 
-  const handlePrint = () => {
-    window.print()
-  }
-
-  const handleDownloadPDF = () => {
-    window.print()
-  }
+  const handlePrint = () => { void printDocument(`Installment-${contract.contractNumber}.pdf`, false) }
+  const handleDownloadPDF = () => { void printDocument(`Installment-${contract.contractNumber}.pdf`, true) }
 
   const totalPaid = payments.reduce((sum: number, p: any) => sum + p.totalPaid, 0) + (contract.advancePayment || 0)
   const progressPct = contract.totalAmount > 0 ? ((contract.totalAmount - contract.remainingAmount) / contract.totalAmount) * 100 : 0
@@ -80,9 +75,9 @@ export default function InstallmentReceipt({ contract, detail, onBack }: Install
 
 function InstallmentReceiptContent({ contract, detail, profile }: { contract: any; detail: any; profile?: any }) {
   const shop = {
-    name: profile?.shopName || 'Mobile World',
-    address: profile?.address || 'Main Bazaar, Karachi, Pakistan',
-    phone: profile?.phone || '0300-1234567',
+    name: profile?.shopName && !['My Mobile Shop', 'Mobile World'].includes(profile.shopName) ? profile.shopName : SHOP.name,
+    address: profile?.address && profile.address !== 'Main Bazaar, Karachi, Pakistan' ? profile.address : SHOP.address,
+    phone: profile?.phone && profile.phone !== '0300-1234567' ? profile.phone : SHOP.phone,
     logo: profile?.logo || '/logo.png',
     footer: profile?.receiptFooter || 'This is a computer-generated installment contract. Both parties agree to the payment schedule above.',
   }
@@ -92,7 +87,7 @@ function InstallmentReceiptContent({ contract, detail, profile }: { contract: an
   const customer = detail?.customer || { name: contract.customer?.name }
 
   return (
-    <div className="p-6 font-mono text-xs" style={{ width: '210mm', minHeight: '297mm' }}>
+    <div className="p-6 font-mono text-xs w-full max-w-full box-border overflow-hidden">
       {/* Shop Header */}
       <div className="text-center mb-4 pb-3 border-b-2 border-slate-800">
         <img src={shop.logo} alt="Shop logo" className="mx-auto mb-2 max-h-20 max-w-[70mm] object-contain" />
@@ -165,7 +160,7 @@ function InstallmentReceiptContent({ contract, detail, profile }: { contract: an
       {/* Payment Schedule Table */}
       <div className="mb-4">
         <p className="font-bold bg-slate-100 px-2 py-1 border-l-4 border-amber-600 mb-2">PAYMENT SCHEDULE</p>
-        <table className="w-full border border-slate-300 text-[11px]">
+        <table className="w-full max-w-full table-fixed border-collapse border border-slate-300 text-[11px]">
           <thead className="bg-slate-100">
             <tr>
               <th className="border border-slate-300 p-1.5 text-left">#</th>
@@ -194,7 +189,7 @@ function InstallmentReceiptContent({ contract, detail, profile }: { contract: an
       {payments.length > 0 && (
         <div className="mb-4">
           <p className="font-bold bg-slate-100 px-2 py-1 border-l-4 border-cyan-600 mb-2">PAYMENT HISTORY</p>
-          <table className="w-full border border-slate-300 text-[11px]">
+          <table className="w-full max-w-full table-fixed border-collapse border border-slate-300 text-[11px]">
             <thead className="bg-slate-100">
               <tr>
                 <th className="border border-slate-300 p-1.5 text-left">Receipt #</th>

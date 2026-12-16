@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { requireAdmin } from '@/lib/auth'
+import { validateFields } from '@/lib/validation'
+import { SHOP } from '@/lib/helpers'
 
 export async function GET() {
   // First run on a fresh Firestore: create the shop profile, cash
@@ -18,16 +21,30 @@ export async function GET() {
       try { await db.category.create({ data: { name } }) } catch { /* exists */ }
     }
   }
-  const categories = await db.category.findMany({ orderBy: { name: 'asc' } })
-  const expenseCategories = await db.expenseCategory.findMany({ orderBy: { name: 'asc' } })
-  const taxes = await db.tax.findMany({ where: { isActive: true } })
-  const additionalCharges = await db.additionalCharge.findMany({ where: { isActive: true } })
-  const cashAccounts = await db.cashAccount.findMany({ orderBy: { accountType: 'asc' } })
+  // One-time shop identity fix: old seed values become the real shop
+  // name / address / phone everywhere (invoice, contract, settings).
+  const fix: Record<string, string> = {}
+  if (!profile.shopName || ['My Mobile Shop', 'Mobile World'].includes(profile.shopName)) fix.shopName = SHOP.name
+  if (!profile.address || profile.address === 'Main Bazaar, Karachi, Pakistan') fix.address = SHOP.address
+  if (!profile.phone || profile.phone === '0300-1234567') fix.phone = SHOP.phone
+  if (Object.keys(fix).length) {
+    try { profile = await db.businessProfile.update({ where: { id: 'default' }, data: fix }) } catch { profile = { ...profile, ...fix } }
+  }
+  const [categories, expenseCategories, taxes, additionalCharges, cashAccounts] = await Promise.all([
+    db.category.findMany({ orderBy: { name: 'asc' } }),
+    db.expenseCategory.findMany({ orderBy: { name: 'asc' } }),
+    db.tax.findMany({ where: { isActive: true } }),
+    db.additionalCharge.findMany({ where: { isActive: true } }),
+    db.cashAccount.findMany({ orderBy: { accountType: 'asc' } }),
+  ])
   return NextResponse.json({ profile, categories, expenseCategories, taxes, additionalCharges, cashAccounts })
 }
 
 export async function PUT(req: NextRequest) {
+  if (!(await requireAdmin())) return NextResponse.json({ error: 'Only Admin can change settings' }, { status: 403 })
   const body = await req.json()
+  const invalid = validateFields(body, { phone: ['phone', 'whatsapp'] })
+  if (invalid) return NextResponse.json({ error: invalid }, { status: 400 })
   const profile = await db.businessProfile.upsert({
     where: { id: 'default' },
     update: {
@@ -63,10 +80,10 @@ export async function PUT(req: NextRequest) {
     },
     create: {
       id: 'default',
-      shopName: body.shopName || 'My Mobile Shop',
+      shopName: body.shopName || SHOP.name,
       ownerName: body.ownerName,
-      address: body.address,
-      phone: body.phone,
+      address: body.address || SHOP.address,
+      phone: body.phone || SHOP.phone,
       whatsapp: body.whatsapp,
       email: body.email,
       logo: body.logo,

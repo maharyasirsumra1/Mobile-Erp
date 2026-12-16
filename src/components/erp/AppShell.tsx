@@ -9,7 +9,8 @@ import {
   Clock, Shield, PanelLeftClose, PanelLeft, Keyboard as KeyboardIcon, BookOpen,
 } from 'lucide-react'
 import { useAppStore } from '@/lib/store'
-import { formatCurrency, formatDate } from '@/lib/helpers'
+import { formatCurrency, formatDate, setCurrencySymbol, SHOP } from '@/lib/helpers'
+import { installApiCache } from '@/lib/api-cache'
 import { getAccessibleModules, getDefaultModule, ROLE_CONFIG, UserRole } from '@/lib/permissions'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -93,6 +94,7 @@ export default function AppShell({ user }: { user: { id: string; email: string; 
   const visibleNavItems = useMemo(() => NAV_ITEMS.filter((n) => accessibleModules.includes(n.module)), [accessibleModules])
   const isCashierOnly = user.role === 'CASHIER'
 
+  useEffect(() => { installApiCache() }, [])
   useElectronIntegration()
   useKeyboardShortcuts(accessibleModules, isCashierOnly)
 
@@ -115,7 +117,7 @@ export default function AppShell({ user }: { user: { id: string; email: string; 
         const profileData = await profileRes.json()
         const notifData = await notifRes.json()
         if (cancelled) return
-        setProfile(profileData.profile)
+        setProfile(profileData.profile); setCurrencySymbol(profileData.profile?.currencySymbol)
         const nextNotifications = notifData.notifications || []
         // Polling keeps the bell current and gives a short toast for genuinely
         // new notifications without replaying old notifications on first load.
@@ -157,7 +159,7 @@ export default function AppShell({ user }: { user: { id: string; email: string; 
       ])
       const profileData = await profileRes.json()
       const notifData = await notifRes.json()
-      setProfile(profileData.profile)
+      setProfile(profileData.profile); setCurrencySymbol(profileData.profile?.currencySymbol)
       setNotifications(notifData.notifications || [])
       setUnreadCount(notifData.unreadCount || 0)
     } catch {}
@@ -168,13 +170,18 @@ export default function AppShell({ user }: { user: { id: string; email: string; 
     window.location.reload()
   }
 
-  const renderModule = () => {
-    if (!accessibleModules.includes(view.module)) {
-      const def = getDefaultModule(user.role)
-      setView({ module: def })
-      return null
-    }
-    switch (view.module) {
+  const [visited, setVisited] = useState<string[]>([view.module])
+  useEffect(() => { setVisited((v) => (v.includes(view.module) ? v : [...v, view.module])) }, [view.module])
+  // Prefetch other module chunks in idle time so first open is instant too
+  useEffect(() => {
+    const t = setTimeout(() => {
+      ;['Dashboard','POS','MobileInventory','Products','Purchases','Suppliers','Customers','Installments','Expenses','Employees','Reports','CashBank','Notifications','BackupRestore','SettingsModule','AuditLogs','History']
+        .forEach((m) => { import(`./modules/${m}`).catch(() => {}) })
+    }, 1500)
+    return () => clearTimeout(t)
+  }, [])
+  const renderOne = (mod: string) => {
+    switch (mod) {
       case 'dashboard': return <Dashboard />
       case 'pos': return <POS userRole={user.role} />
       case 'mobiles': return <MobileInventory />
@@ -194,6 +201,18 @@ export default function AppShell({ user }: { user: { id: string; email: string; 
       case 'settings': return <SettingsModule onSaved={run} user={user} />
       default: return <Dashboard />
     }
+  }
+  const renderModule = () => {
+    if (!accessibleModules.includes(view.module)) {
+      const def = getDefaultModule(user.role)
+      setView({ module: def })
+      return null
+    }
+    // Visited screens stay mounted (hidden) so reopening is instant,
+    // with no loading spinner and no refetch.
+    return visited.filter((m) => accessibleModules.includes(m)).map((m) => (
+      <div key={m} style={{ display: m === view.module ? 'block' : 'none' }}>{renderOne(m)}</div>
+    ))
   }
 
   const currentNav = NAV_ITEMS.find((n) => n.module === view.module)
@@ -222,7 +241,7 @@ export default function AppShell({ user }: { user: { id: string; email: string; 
           </div>
           {!sidebarCollapsed && (
             <div className="ml-2.5 overflow-hidden">
-              <p className="text-white font-bold text-xs leading-tight">{profile?.shopName || 'Mobile World'}</p>
+              <p className="text-white font-bold text-xs leading-tight">{profile?.shopName && !['My Mobile Shop','Mobile World'].includes(profile.shopName) ? profile.shopName : SHOP.name}</p>
               <p className="text-emerald-400 text-[9px] tracking-wider uppercase font-medium">ERP System</p>
             </div>
           )}

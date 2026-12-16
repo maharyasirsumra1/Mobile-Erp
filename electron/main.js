@@ -293,6 +293,7 @@ function createMainWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      backgroundThrottling: false,
     },
   })
 
@@ -410,4 +411,31 @@ app.on('before-quit', () => {
 
 ipcMain.on('renderer-action', (event, action) => {
   console.log('Renderer action:', action)
+})
+
+// Print / Download PDF from the renderer. Uses the native print dialog
+// (with preview) or writes a real PDF file chosen by the user, so the
+// installment contract and invoice print properly on desktop.
+ipcMain.handle('print-document', async (event, opts = {}) => {
+  const wc = event.sender
+  const filename = String(opts.filename || 'document.pdf').replace(/[^\w.-]+/g, '-')
+  if (opts.downloadPdf) {
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: 'Save PDF',
+      defaultPath: path.join(app.getPath('documents'), filename),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    })
+    if (canceled || !filePath) return false
+    const data = await wc.printToPDF({
+      pageSize: 'A4',
+      printBackground: true,
+      margins: { marginType: 'custom', top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 },
+    })
+    require('fs').writeFileSync(filePath, data)
+    shell.showItemInFolder(filePath)
+    return true
+  }
+  return await new Promise((resolve) => {
+    wc.print({ silent: false, printBackground: true, pageSize: 'A4' }, (success) => resolve(success))
+  })
 })

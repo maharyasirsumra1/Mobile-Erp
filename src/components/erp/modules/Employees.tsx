@@ -10,6 +10,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
+import { validateFields, isValidImei, IMEI_ERROR, digitsOnly } from '@/lib/validation'
 import { motion } from 'framer-motion'
 
 export default function Employees() {
@@ -178,6 +179,7 @@ function EmployeeForm({ employee, onClose, onSaved }: { employee: any; onClose: 
 
   const handleSave = async () => {
     if (!form.name) { toast.error('Name required'); return }
+    const invalid = validateFields(form, { phone: ['phone'], cnic: ['cnic'] }); if (invalid) { toast.error(invalid); return }
     setSaving(true)
     try {
       const res = await fetch('/api/employees', {
@@ -204,8 +206,8 @@ function EmployeeForm({ employee, onClose, onSaved }: { employee: any; onClose: 
         </DialogHeader>
         <div className="grid grid-cols-2 gap-2">
           <div className="col-span-2"><Label>Name *</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-          <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
-          <div><Label>CNIC</Label><Input value={form.cnic} onChange={(e) => setForm({ ...form, cnic: e.target.value })} /></div>
+          <div><Label>Phone</Label><Input inputMode="numeric" maxLength={11} placeholder="03262630381" value={form.phone} onChange={(e) => setForm({ ...form, phone: digitsOnly(e.target.value).slice(0,11) })} /></div>
+          <div><Label>CNIC</Label><Input inputMode="numeric" maxLength={13} placeholder="13-digit CNIC" value={form.cnic} onChange={(e) => setForm({ ...form, cnic: digitsOnly(e.target.value).slice(0,13) })} /></div>
           <div><Label>Job Role</Label><Input value={form.jobRole} onChange={(e) => setForm({ ...form, jobRole: e.target.value })} placeholder="Salesman" /></div>
           <div><Label>Joining Date</Label><Input type="date" value={form.joiningDate} onChange={(e) => setForm({ ...form, joiningDate: e.target.value })} /></div>
           <div><Label>Salary</Label><Input type="number" value={form.salary} onChange={(e) => setForm({ ...form, salary: Number(e.target.value) })} /></div>

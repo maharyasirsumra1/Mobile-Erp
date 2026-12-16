@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
+import { validateFields, isValidImei, IMEI_ERROR, digitsOnly } from '@/lib/validation'
 
 interface CatalogProduct {
   id: string
@@ -315,6 +316,9 @@ function PurchaseForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   const handleSave = async () => {
     if (!form.supplierId) { toast.error('Select a supplier'); return }
     if (items.length === 0) { toast.error('Add at least one product from catalog'); return }
+    for (const it of items) for (const line of String(it.imeiList || '').split('\n').map((l: string) => l.trim()).filter(Boolean)) {
+      if (!isValidImei(line)) { toast.error(IMEI_ERROR); return }
+    }
     const apiItems: any[] = []
     for (const it of items) {
       const imeiLines = it.imeiList ? it.imeiList.split('\n').map((l: string) => l.trim()).filter(Boolean) : []
@@ -552,7 +556,7 @@ function PurchaseForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                             <Label className="text-[10px] text-violet-700 mb-1 block font-semibold">
                               IMEI Numbers {imeiCount > 0 && <span className="bg-violet-200 px-1.5 py-0.5 rounded-full text-[9px] ml-1">{imeiCount}</span>}
                             </Label>
-                            <Textarea value={it.imeiList} onChange={(e) => updateItem(i, { imeiList: e.target.value })} placeholder="One IMEI per line..." className="text-[10px] font-mono h-16 bg-white" />
+                            <Textarea value={it.imeiList} onChange={(e) => updateItem(i, { imeiList: e.target.value })} placeholder="One 13-digit IMEI per line..." className="text-[10px] font-mono h-16 bg-white" />
                             {imeiCount === 0 && (
                               <div className="flex items-center gap-2 mt-2">
                                 <Label className="text-[10px] text-slate-500 shrink-0">Or bulk Qty:</Label>

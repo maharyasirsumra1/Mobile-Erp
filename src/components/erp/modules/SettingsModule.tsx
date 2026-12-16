@@ -10,6 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from 'sonner'
 import UserManagement from './UserManagement'
+import { COUNTRY_CURRENCIES, setCurrencySymbol } from '@/lib/helpers'
+import { validateFields } from '@/lib/validation'
 
 export default function SettingsModule({ onSaved, user }: { onSaved: () => void; user?: { id: string; role: string } }) {
   const [form, setForm] = useState<any>(null)
@@ -36,6 +38,8 @@ export default function SettingsModule({ onSaved, user }: { onSaved: () => void;
   }, [])
 
   const handleSave = async () => {
+    const invalid = validateFields(form, { phone: ['phone', 'whatsapp'] })
+    if (invalid) { toast.error(invalid); return }
     setSaving(true)
     try {
       const res = await fetch('/api/settings', {
@@ -44,6 +48,7 @@ export default function SettingsModule({ onSaved, user }: { onSaved: () => void;
         body: JSON.stringify(form),
       })
       if (!res.ok) { toast.error('Failed'); return }
+      setCurrencySymbol(form.currencySymbol)
       toast.success('Settings saved')
       onSaved()
     } catch { toast.error('Network error') } finally { setSaving(false) }
@@ -87,8 +92,13 @@ export default function SettingsModule({ onSaved, user }: { onSaved: () => void;
               <div><Label>Phone</Label><Input value={form.phone || ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
               <div><Label>WhatsApp</Label><Input value={form.whatsapp || ''} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} /></div>
               <div><Label>Email</Label><Input value={form.email || ''} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-              <div><Label>Currency</Label><Input value={form.currency || 'PKR'} onChange={(e) => setForm({ ...form, currency: e.target.value })} /></div>
-              <div><Label>Currency Symbol</Label><Input value={form.currencySymbol || 'Rs.'} onChange={(e) => setForm({ ...form, currencySymbol: e.target.value })} /></div>
+              <div className="md:col-span-2"><Label>Country / Currency (applies everywhere)</Label>
+                <Select value={form.currency || 'PKR'} onValueChange={(v) => { const c = COUNTRY_CURRENCIES.find((x) => x.currency === v); if (c) { setForm({ ...form, currency: c.currency, currencySymbol: c.symbol }); setCurrencySymbol(c.symbol) } }}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>{COUNTRY_CURRENCIES.map((c) => <SelectItem key={c.currency} value={c.currency}>{c.country} — {c.currency} ({c.symbol})</SelectItem>)}</SelectContent>
+                </Select>
+                <p className="text-[10px] text-slate-500 mt-1">Symbol {form.currencySymbol || 'Rs.'} will show on dashboard, POS, reports, invoice and contract. Save changes to apply for everyone.</p>
+              </div>
               <div className="md:col-span-2">
                 <Label>Shop Logo</Label>
                 <div className="flex items-center gap-3 mt-1.5">

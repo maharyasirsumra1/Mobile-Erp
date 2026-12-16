@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { requireAdmin } from '@/lib/auth'
 
 // Data now lives in Firestore (shared by desktop + website), so a
 // backup is a JSON export of the shop collections instead of a local
@@ -7,11 +8,13 @@ import { db } from '@/lib/db'
 const COLLECTIONS = ['businessProfile','category','product','mobileInventory','supplier','customer','purchase','purchaseItem','sale','saleItem','installmentContract','installmentSchedule','installmentPayment','expenseCategory','expense','cashAccount','cashTransaction','employee','notification','tax','additionalCharge']
 
 export async function GET() {
+  if (!(await requireAdmin())) return NextResponse.json({ error: 'Only Admin can do this' }, { status: 403 })
   const backups = await db.backup.findMany({ orderBy: { createdAt: 'desc' }, take: 30 })
   return NextResponse.json({ backups, dbPath: 'Firestore (mobile-erp-cf6e3)', dbSize: 0, dbExists: true })
 }
 
 export async function POST(req: NextRequest) {
+  if (!(await requireAdmin())) return NextResponse.json({ error: 'Only Admin can do this' }, { status: 403 })
   try {
     const body = await req.json().catch(() => ({}))
     const backupType = body?.backupType || 'MANUAL'
