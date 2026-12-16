@@ -3,9 +3,10 @@
 import { useState } from 'react'
 import { ArrowRight, Eye, EyeOff, Loader2, LockKeyhole, Mail, ShieldCheck, Smartphone } from 'lucide-react'
 import { toast } from 'sonner'
+import { firebaseConfig } from '@/lib/firebase'
 
 export default function Login() {
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState('maharyasirsumra42@gmail.com')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -19,19 +20,43 @@ export default function Login() {
 
     setLoading(true)
     try {
+      // Sign in to Firebase directly from the browser / desktop app,
+      // exactly like the website, then let the app server verify the
+      // token and create the session. Same account, same data.
+      const authResponse = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${firebaseConfig.apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email.trim().toLowerCase(), password, returnSecureToken: true }),
+        },
+      )
+      const authData = await authResponse.json().catch(() => ({}))
+      if (!authResponse.ok || !authData.idToken) {
+        const code = String(authData?.error?.message || '')
+        if (/TOO_MANY_ATTEMPTS/.test(code)) {
+          toast.error('Too many attempts. Please wait a few minutes and try again.')
+        } else if (/USER_DISABLED/.test(code)) {
+          toast.error('This account has been disabled.')
+        } else {
+          toast.error('Invalid email or password')
+        }
+        return
+      }
+
       const response = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ idToken: authData.idToken, refreshToken: authData.refreshToken }),
       })
-      const data = await response.json()
+      const data = await response.json().catch(() => ({}))
       if (!response.ok) {
         toast.error(data.error || 'Unable to sign in')
         return
       }
       window.location.reload()
     } catch {
-      toast.error('Could not reach the application. Please try again.')
+      toast.error('Could not reach Firebase. Check your internet connection and try again.')
     } finally {
       setLoading(false)
     }
@@ -48,9 +73,9 @@ export default function Login() {
               <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl bg-white/15 ring-1 ring-white/25">
                 <img src="/logo.png" alt="Mobile Shop ERP" className="h-full w-full object-cover" />
               </div>
-              <p className="mt-8 text-xs font-bold uppercase tracking-[0.22em] text-emerald-50/80">Offline desktop edition</p>
+              <p className="mt-8 text-xs font-bold uppercase tracking-[0.22em] text-emerald-50/80">Desktop &amp; website — Firebase sync</p>
               <h1 className="mt-3 max-w-sm text-4xl font-bold leading-tight tracking-tight">Your shop, clearly in control.</h1>
-              <p className="mt-4 max-w-sm text-sm leading-6 text-white/80">A focused workspace for sales, stock, payments, and business records—all stored locally.</p>
+              <p className="mt-4 max-w-sm text-sm leading-6 text-white/80">A focused workspace for sales, stock, payments, and business records—synced live between desktop and website.</p>
             </div>
             <div className="space-y-3">
               <Feature icon={ShieldCheck} text="A secure sign-in is required every time the desktop app opens." />
@@ -117,7 +142,7 @@ export default function Login() {
               </form>
 
               <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs leading-5 text-slate-500">
-                <span className="font-semibold text-slate-700">First installation?</span> Use <span className="font-medium text-slate-700">admin@mobileshop.com</span> with password <span className="font-medium text-slate-700">admin123</span>, then change your account details in User Management.
+                Sign in with <span className="font-medium text-slate-700">maharyasirsumra42@gmail.com</span> — the same account works on the website and the desktop app, with the same data.
               </div>
             </div>
           </div>

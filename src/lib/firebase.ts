@@ -43,3 +43,25 @@ export function firebaseSignIn(email: string, password: string) {
 export function firebaseSignUp(email: string, password: string) {
   return identityToolkit('signUp', email, password)
 }
+
+// Verify an ID token obtained by the client (browser/Electron renderer)
+// directly from Firebase Auth, and return the account it belongs to.
+// This keeps desktop sign-in identical to the website: the renderer
+// talks to Firebase itself, so a blocked Node-side request inside the
+// Electron server can no longer break login.
+export async function firebaseLookup(idToken: string): Promise<{ localId: string; email: string }> {
+  const res = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseConfig.apiKey}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    },
+  )
+  const data = await res.json().catch(() => ({}))
+  const user = data?.users?.[0]
+  if (!res.ok || !user?.localId) {
+    throw new Error(data?.error?.message || 'INVALID_ID_TOKEN')
+  }
+  return { localId: user.localId, email: String(user.email || '').toLowerCase() }
+}

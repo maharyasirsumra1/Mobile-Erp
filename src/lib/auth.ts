@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { firebaseSignIn } from '@/lib/firebase'
+import { firebaseSignIn, firebaseLookup } from '@/lib/firebase'
 import { dbWithToken } from '@/lib/db'
 import { cookies } from 'next/headers'
 
@@ -90,8 +90,7 @@ export async function destroySession() {
   cookieStore.delete('mserp_refresh')
 }
 
-export async function verifyCredentials(email: string, password: string) {
-  const auth = await firebaseSignIn(email, password)
+async function profileForAuth(auth: { localId: string; idToken: string; refreshToken?: string }, email: string) {
   const scopedDb = dbWithToken(auth.idToken)
   let user = await scopedDb.user.findUnique({ where: { id: auth.localId } })
   if (!user) {
@@ -112,4 +111,16 @@ export async function verifyCredentials(email: string, password: string) {
   }
   if (!user.active) return null
   return { ...user, idToken: auth.idToken, refreshToken: auth.refreshToken }
+}
+
+export async function verifyCredentials(email: string, password: string) {
+  const auth = await firebaseSignIn(email, password)
+  return profileForAuth(auth, email)
+}
+
+// Client (website browser / Electron renderer) already signed in to
+// Firebase directly; verify that token here and load the same profile.
+export async function verifyIdToken(idToken: string, refreshToken?: string) {
+  const account = await firebaseLookup(idToken)
+  return profileForAuth({ localId: account.localId, idToken, refreshToken }, account.email)
 }
