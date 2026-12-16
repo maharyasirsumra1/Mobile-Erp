@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  // Standalone output is only for the Electron desktop build. On Vercel it
+  // breaks the deployment (missing .next/next-server.js.nft.json), so let
+  // Vercel use its normal Next.js output there.
+  output: process.env.VERCEL ? undefined : "standalone",
   // Electron loads the dev server from 127.0.0.1. Next.js requires
   // explicit hostnames here; a wildcard does not allow these requests.
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
