@@ -1,19 +1,49 @@
 'use client'
 
-// Instant screens on desktop: GET /api/* responses are cached briefly
-// and duplicate in-flight requests are merged, so opening a module
-// again shows data immediately instead of loading every time. Any
-// create/update/delete clears the cache so data never goes stale
-// after a change. Auth/notifications/search always go live.
-const TTL = 30_000
+// Instant screens: GET /api/* responses are cached and served immediately
+// (stale-while-revalidate), duplicate in-flight requests are merged, and
+// module data is prefetched in the background after login so the first
+// open of every screen is instant too. Any create/update/delete clears
+// the cache so data never goes stale after a change.
+// Auth/notifications/search always go live.
+const FRESH = 30_000
+const STALE = 10 * 60_000
 const cache = new Map<string, { at: number; body: string; status: number }>()
 const inflight = new Map<string, Promise<Response>>()
 let installed = false
+let originalFetch: typeof fetch | null = null
+
+function refresh(url: string) {
+  if (!originalFetch || inflight.has(url)) return
+  const promise = originalFetch(url).then(async (res) => {
+    if (res.ok) cache.set(url, { at: Date.now(), body: await res.clone().text(), status: res.status })
+    return res
+  }).catch(() => new Response('{}', { status: 599 })).finally(() => inflight.delete(url))
+  inflight.set(url, promise)
+}
+
+export function prefetchApi(urls: string[]) {
+  // Warm the cache one by one in idle time; opening a screen then hits
+  // the cache instead of waiting on Firestore.
+  let i = 0
+  const step = () => {
+    if (i >= urls.length) return
+    const url = urls[i++]
+    const hit = cache.get(url)
+    if (hit && Date.now() - hit.at < FRESH) { step(); return }
+    refresh(url)
+    const p = inflight.get(url)
+    if (p) p.finally(() => setTimeout(step, 50))
+    else step()
+  }
+  step()
+}
 
 export function installApiCache() {
   if (installed || typeof window === 'undefined') return
   installed = true
   const original = window.fetch.bind(window)
+  originalFetch = original
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const method = (init?.method || (typeof input !== 'string' && !(input instanceof URL) ? input.method : 'GET') || 'GET').toUpperCase()
@@ -26,7 +56,9 @@ export function installApiCache() {
       return res
     }
     const hit = cache.get(url)
-    if (hit && Date.now() - hit.at < TTL) {
+    if (hit && Date.now() - hit.at < STALE) {
+      // Serve instantly; refresh quietly in the background if aging.
+      if (Date.now() - hit.at >= FRESH) refresh(url)
       return new Response(hit.body, { status: hit.status, headers: { 'Content-Type': 'application/json' } })
     }
     const pending = inflight.get(url)

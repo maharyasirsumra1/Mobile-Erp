@@ -59,6 +59,10 @@ async function fsFetch(path: string, init: RequestInit = {}, tokenOverride?: str
     const fresh = await refreshIdToken()
     if (fresh) return fsFetch(path, init, fresh, true)
   }
+  if (init.method && init.method !== 'GET') {
+    const coll = path.split('?')[0].split('/').filter(Boolean)[0]
+    if (coll) invalidateCollection(coll)
+  }
   if (res.status === 404) return null
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data?.error?.message || `Firestore request failed (${res.status})`)
@@ -100,7 +104,16 @@ function fromFsFields(fields: Row): Row {
 function docToRow(doc: any): Row {
   return { ...fromFsFields(doc.fields || {}), id: String(doc.name || '').split('/').pop() }
 }
-async function listAll(collection: string, token?: string): Promise<Row[]> {
+// Desktop speed: every screen used to re-download whole collections from
+// Firestore (Pakistan -> Google latency on each), and relations fetched
+// per row. Collections are cached briefly on the local server and
+// duplicate in-flight downloads merged; any write invalidates its
+// collection immediately, so data stays in sync.
+const listCache = new Map<string, { at: number; rows: Row[] }>()
+const listInflight = new Map<string, Promise<Row[]>>()
+const LIST_TTL = 10_000
+export function invalidateCollection(collection: string) { listCache.delete(collection) }
+async function listAllRaw(collection: string, token?: string): Promise<Row[]> {
   const rows: Row[] = []
   let pageToken = ''
   do {
@@ -111,6 +124,19 @@ async function listAll(collection: string, token?: string): Promise<Row[]> {
     pageToken = data?.nextPageToken || ''
   } while (pageToken)
   return rows
+}
+async function listAll(collection: string, token?: string): Promise<Row[]> {
+  const hit = listCache.get(collection)
+  if (hit && Date.now() - hit.at < LIST_TTL) return structuredClone(hit.rows)
+  let pending = listInflight.get(collection)
+  if (!pending) {
+    pending = listAllRaw(collection, token).then((rows) => {
+      listCache.set(collection, { at: Date.now(), rows })
+      return rows
+    }).finally(() => listInflight.delete(collection))
+    listInflight.set(collection, pending)
+  }
+  return structuredClone(await pending)
 }
 async function getDoc(collection: string, id: string, token?: string): Promise<Row | null> {
   const data = await fsFetch(`/${collection}/${encodeURIComponent(id)}`, {}, token)
@@ -174,36 +200,65 @@ async function applySelectRelations(model: string, rows: Row[], select: Row, tok
   return rows.map((r) => applySelect(r, select))
 }
 async function applyInclude(model: string, rows: Row[], include: Row, token?: string): Promise<Row[]> {
-  for (const row of rows) {
-    for (const [field, spec] of Object.entries(include)) {
-      if (field === '_count') {
-        const counts: Row = {}
-        for (const rel of Object.keys((spec as Row).select || {})) {
-          const many = MANY[model]?.[rel]
-          if (many) counts[rel] = (await listAll(many[0], token)).filter((c) => c[many[1]] === row.id).length
-        }
-        row._count = counts
-        continue
+  // Batched relations: each related collection is downloaded ONCE for all
+  // rows (in parallel), not once per row. This was the main desktop
+  // slowdown: sequential per-row Firestore calls from Pakistan.
+  await Promise.all(Object.entries(include).map(async ([field, spec]) => {
+    if (field === '_count') {
+      const rels = Object.keys((spec as Row).select || {})
+      const lists = await Promise.all(rels.map(async (rel) => {
+        const many = MANY[model]?.[rel]
+        return many ? { rel, many, all: await listAll(many[0], token) } : null
+      }))
+      for (const row of rows) {
+        row._count = row._count || {}
+        for (const item of lists) if (item) row._count[item.rel] = item.all.filter((c) => c[item.many[1]] === row.id).length
       }
-      const sub = spec === true ? {} : (spec as Row)
-      const one = ONE[model]?.[field]
-      const many = MANY[model]?.[field]
-      if (one) {
-        let rel = row[one[1]] ? await getDoc(one[0], row[one[1]], token) : null
-        if (rel && sub.include) rel = (await applyInclude(one[0], [rel], sub.include, token))[0]
-        if (rel && sub.select) rel = (await applySelectRelations(one[0], [rel], sub.select, token))[0]
-        row[field] = rel
-      } else if (many) {
-        let children = (await listAll(many[0], token)).filter((c) => c[many[1]] === row.id)
+      return
+    }
+    const sub = spec === true ? {} : (spec as Row)
+    const one = ONE[model]?.[field]
+    const many = MANY[model]?.[field]
+    if (one) {
+      const all = await listAll(one[0], token)
+      const byId = new Map(all.map((r) => [r.id, r]))
+      const rels: Row[] = []
+      for (const row of rows) {
+        const rel = row[one[1]] ? byId.get(row[one[1]]) || null : null
+        row[field] = rel ? structuredClone(rel) : null
+        if (row[field]) rels.push(row[field])
+      }
+      if (rels.length && sub.include) await applyInclude(one[0], rels, sub.include, token)
+      if (rels.length && sub.select) {
+        const selected = await applySelectRelations(one[0], rels, sub.select, token)
+        let i = 0
+        for (const row of rows) if (row[field]) row[field] = selected[i++]
+      }
+    } else if (many) {
+      const all = await listAll(many[0], token)
+      const grouped = new Map<string, Row[]>()
+      for (const child of all) {
+        const key = String(child[many[1]] ?? '')
+        if (!grouped.has(key)) grouped.set(key, [])
+        grouped.get(key)!.push(child)
+      }
+      const flat: Row[] = []
+      for (const row of rows) {
+        let children = structuredClone(grouped.get(String(row.id)) || [])
         if (sub.where) children = children.filter((c) => matchWhere(c, sub.where))
         children = applyOrder(children, sub.orderBy)
         if (sub.take) children = children.slice(0, sub.take)
-        if (sub.include) children = await applyInclude(many[0], children, sub.include, token)
-        if (sub.select) children = await applySelectRelations(many[0], children, sub.select, token)
         row[field] = children
+        flat.push(...children)
+      }
+      if (flat.length && sub.include) await applyInclude(many[0], flat, sub.include, token)
+      if (flat.length && sub.select) {
+        const selected = await applySelectRelations(many[0], flat, sub.select, token)
+        let i = 0
+        for (const row of rows) row[field] = row[field].map(() => selected[i++])
       }
     }
-  }
+  }))
   return rows
 }
 function cleanData(data: Row, existing?: Row, model?: string): Row {

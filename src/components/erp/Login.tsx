@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { firebaseConfig } from '@/lib/firebase'
 
 export default function Login() {
-  const [email, setEmail] = useState('maharyasirsumra42@gmail.com')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -140,10 +140,6 @@ export default function Login() {
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Sign in <ArrowRight className="h-4 w-4" /></>}
                 </button>
               </form>
-
-              <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs leading-5 text-slate-500">
-                Sign in with <span className="font-medium text-slate-700">maharyasirsumra42@gmail.com</span> — the same account works on the website and the desktop app, with the same data.
-              </div>
             </div>
           </div>
         </section>

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { useAppStore } from '@/lib/store'
 import { formatCurrency, formatDate, setCurrencySymbol, SHOP } from '@/lib/helpers'
-import { installApiCache } from '@/lib/api-cache'
+import { installApiCache, prefetchApi } from '@/lib/api-cache'
 import { getAccessibleModules, getDefaultModule, ROLE_CONFIG, UserRole } from '@/lib/permissions'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -94,7 +94,19 @@ export default function AppShell({ user }: { user: { id: string; email: string; 
   const visibleNavItems = useMemo(() => NAV_ITEMS.filter((n) => accessibleModules.includes(n.module)), [accessibleModules])
   const isCashierOnly = user.role === 'CASHIER'
 
-  useEffect(() => { installApiCache() }, [])
+  useEffect(() => {
+    installApiCache()
+    // Warm every module's data in the background right after login, so
+    // the first open of each screen is instant (no loading wait).
+    const t = setTimeout(() => prefetchApi([
+      '/api/dashboard?period=today', '/api/products?search=&type=', '/api/mobiles?search=&status=',
+      '/api/customers?search=', '/api/suppliers?search=', '/api/purchases', '/api/installments',
+      '/api/expenses', '/api/expense-categories', '/api/cash-accounts',
+      '/api/employees', '/api/sales?limit=20', '/api/settings', '/api/users',
+      '/api/audit-logs', '/api/backup',
+    ]), 600)
+    return () => clearTimeout(t)
+  }, [])
   useElectronIntegration()
   useKeyboardShortcuts(accessibleModules, isCashierOnly)
 
