@@ -20,9 +20,9 @@
     "icon": "python3 scripts/generate-icon.py",
     "electron:dev": "concurrently --kill-others \"npm run dev\" \"wait-on http://localhost:3000 && cross-env NODE_ENV=development npx electron electron/main.js\"",
     "db:prepare-installer": "node scripts/prepare-installer-db.js",
-    "electron:build": "npm run build && npm run db:prepare-installer && electron-builder",
-    "electron:build:win": "npm run build && npm run db:prepare-installer && electron-builder --win",
-    "electron:build:linux": "npm run build && npm run db:prepare-installer && electron-builder --linux",
+    "electron:build": "npm run build && electron-builder",
+    "electron:build:win": "npm run build && electron-builder --win",
+    "electron:build:linux": "npm run build && electron-builder --linux",
     "electron:start": "cross-env NODE_ENV=production electron electron/main.js"
   },
   "dependencies": {

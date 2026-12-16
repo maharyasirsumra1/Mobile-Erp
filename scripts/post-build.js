@@ -28,8 +28,6 @@ const staticSrc = path.join(root, '.next', 'static')
 const staticDest = path.join(root, '.next', 'standalone', '.next', 'static')
 const publicSrc = path.join(root, 'public')
 const publicDest = path.join(root, '.next', 'standalone', 'public')
-const prismaSrc = path.join(root, 'prisma')
-const prismaDest = path.join(root, '.next', 'standalone', 'prisma')
 const envFile = path.join(root, '.next', 'standalone', '.env')
 
 console.log('Copying .next/static → standalone/.next/static ...')
@@ -40,13 +38,10 @@ console.log('Copying public → standalone/public ...')
 copyDir(publicSrc, publicDest)
 console.log(`  ✓ Copied ${publicSrc} → ${publicDest}`)
 
-if (fs.existsSync(prismaSrc)) {
-  console.log('Copying prisma → standalone/prisma ...')
-  copyDir(prismaSrc, prismaDest)
-  console.log(`  ✓ Copied ${prismaSrc} → ${prismaDest}`)
-}
+// Data lives in Firebase Firestore (desktop + website share it), so no
+// local database files are bundled with the desktop installer.
 
-// Remove .env from standalone — it overrides DATABASE_URL at runtime
+// Remove .env from standalone so local config never ships in the installer
 if (fs.existsSync(envFile)) {
   fs.unlinkSync(envFile)
   console.log('  ✓ Removed standalone/.env (prevents DATABASE_URL override)')
@@ -60,7 +55,6 @@ const checks = [
   // server.js imports these at runtime. Verifying them here prevents an
   // installer that starts but immediately dies with "Cannot find module".
   path.join(root, '.next', 'standalone', 'node_modules', 'next', 'package.json'),
-  path.join(root, '.next', 'standalone', 'node_modules', '@prisma', 'client', 'package.json'),
 ]
 console.log('\nVerification:')
 let allGood = true

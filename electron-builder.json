@@ -1,7 +1,7 @@
 {
   "appId": "com.mobileshop.erp",
   "productName": "Mobile Shop ERP",
-  "copyright": "Copyright © 2026",
+  "copyright": "Copyright \u00a9 2026",
   "npmRebuild": false,
   "asar": true,
   "compression": "maximum",
@@ -23,18 +23,18 @@
     {
       "from": ".next/standalone",
       "to": "next-standalone"
-    },
-    {
-      "from": "prisma/db",
-      "to": "db",
-      "filter": ["custom.db"]
     }
   ],
   "win": {
     "target": [
-      { "target": "nsis", "arch": ["x64"] }
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
     ],
-    "icon": "electron/icon.png"
+    "icon": "electron/icon.ico"
   },
   "nsis": {
     "oneClick": false,
@@ -45,14 +45,25 @@
   },
   "mac": {
     "target": [
-      { "target": "dmg", "arch": ["x64", "arm64"] }
+      {
+        "target": "dmg",
+        "arch": [
+          "x64",
+          "arm64"
+        ]
+      }
     ],
     "icon": "electron/icon.png",
     "category": "public.app-category.business"
   },
   "linux": {
     "target": [
-      { "target": "AppImage", "arch": ["x64"] }
+      {
+        "target": "AppImage",
+        "arch": [
+          "x64"
+        ]
+      }
     ],
     "icon": "electron/icon.png",
     "category": "Office"
