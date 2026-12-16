@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { startOfMonthPKT } from '@/lib/datetime'
 
 export async function GET() {
   const employees = await db.employee.findMany({
@@ -35,9 +36,7 @@ export async function GET() {
       const commission = totalSalesAmount * (e.commissionRate / 100)
 
       // This month's sales
-      const monthStart = new Date()
-      monthStart.setDate(1)
-      monthStart.setHours(0, 0, 0, 0)
+      const monthStart = startOfMonthPKT()
       const monthAgg = await db.sale.aggregate({
         where: { employeeId: e.id, status: { in: ['COMPLETED', 'PARTIAL_RETURN'] }, date: { gte: monthStart } },
         _sum: { totalAmount: true },

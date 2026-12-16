@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { formatCurrency, formatDate } from '@/lib/helpers'
+import { formatCurrency, formatDate, dateInputValue } from '@/lib/helpers'
 import { Plus, Search, Receipt, Calendar, Wallet, DollarSign, TrendingDown } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -184,7 +184,7 @@ function ExpenseForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   const [form, setForm] = useState({
     categoryId: '',
     amount: '',
-    date: new Date().toISOString().slice(0, 10),
+    date: dateInputValue(),
     paymentMethod: 'CASH',
     accountType: 'CASH',
     description: '',

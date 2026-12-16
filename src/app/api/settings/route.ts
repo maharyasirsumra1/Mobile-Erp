@@ -2,7 +2,22 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
 export async function GET() {
-  const profile = await db.businessProfile.findUnique({ where: { id: 'default' } })
+  // First run on a fresh Firestore: create the shop profile, cash
+  // accounts and product categories the original installer seed made,
+  // so Settings/POS/Cash work instead of showing empty screens.
+  let profile = await db.businessProfile.findUnique({ where: { id: 'default' } })
+  if (!profile) {
+    profile = await db.businessProfile.create({ data: { id: 'default' } })
+    for (const acc of [
+      { name: 'Cash', accountType: 'CASH' },
+      { name: 'Bank', accountType: 'BANK' },
+      { name: 'JazzCash', accountType: 'JAZZCASH' },
+      { name: 'Easypaisa', accountType: 'EASYPAISA' },
+    ]) { try { await db.cashAccount.create({ data: acc }) } catch { /* exists */ } }
+    for (const name of ['Smartphones', 'Accessories', 'Smart Watches', 'Audio', 'Chargers']) {
+      try { await db.category.create({ data: { name } }) } catch { /* exists */ }
+    }
+  }
   const categories = await db.category.findMany({ orderBy: { name: 'asc' } })
   const expenseCategories = await db.expenseCategory.findMany({ orderBy: { name: 'asc' } })
   const taxes = await db.tax.findMany({ where: { isActive: true } })

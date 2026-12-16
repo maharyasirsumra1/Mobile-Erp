@@ -78,6 +78,9 @@ const NAV_ITEMS: NavItem[] = [
 const GROUPS = ['Main', 'Inventory', 'People', 'Finance', 'Reports', 'System']
 
 export default function AppShell({ user }: { user: { id: string; email: string; name: string; role: string } }) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id) }, [])
+
   const { view, setView, sidebarCollapsed, toggleSidebar, searchOpen, setSearchOpen } = useAppStore()
   const [notifications, setNotifications] = useState<any[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
@@ -367,8 +370,8 @@ export default function AppShell({ user }: { user: { id: string; email: string; 
           </DropdownMenu>
 
           <div className="hidden lg:block text-right pl-2 border-l border-slate-200">
-            <p className="text-[10px] text-slate-500">{new Date().toLocaleDateString('en-PK', { weekday: 'short', day: '2-digit', month: 'short' })}</p>
-            <p className="text-[10px] font-medium text-slate-700">{new Date().toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit' })}</p>
+            <p className="text-[10px] text-slate-500">{now.toLocaleDateString('en-PK', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'Asia/Karachi' })}</p>
+            <p className="text-[10px] font-medium text-slate-700">{now.toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Karachi' })}</p>
           </div>
         </header>
 

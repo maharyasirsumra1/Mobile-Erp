@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
 export async function GET() {
+  const existing = await db.cashAccount.findMany({ take: 1 })
+  if (existing.length === 0) {
+    for (const acc of [
+      { name: 'Cash', accountType: 'CASH' },
+      { name: 'Bank', accountType: 'BANK' },
+      { name: 'JazzCash', accountType: 'JAZZCASH' },
+      { name: 'Easypaisa', accountType: 'EASYPAISA' },
+    ]) { try { await db.cashAccount.create({ data: acc }) } catch { /* exists */ } }
+  }
   const accounts = await db.cashAccount.findMany({
     orderBy: { accountType: 'asc' },
     include: {

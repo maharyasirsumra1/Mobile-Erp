@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { formatCurrency, formatDate } from '@/lib/helpers'
+import { formatCurrency, formatDate, dateInputValue } from '@/lib/helpers'
 import {
   History as HistoryIcon, Search, Filter, ShoppingCart, Truck,
   Receipt, TrendingUp, TrendingDown, ArrowUpDown, Download,
@@ -55,7 +55,7 @@ const PRESETS = [
 
 function getPresetDates(preset: string): { start: string; end: string } {
   const now = new Date()
-  const today = now.toISOString().split('T')[0]
+  const today = dateInputValue(now)
 
   switch (preset) {
     case 'today':
@@ -63,34 +63,34 @@ function getPresetDates(preset: string): { start: string; end: string } {
     case 'yesterday': {
       const y = new Date(now)
       y.setDate(y.getDate() - 1)
-      const yStr = y.toISOString().split('T')[0]
+      const yStr = dateInputValue(y)
       return { start: yStr, end: yStr }
     }
     case '7d': {
       const d = new Date(now)
       d.setDate(d.getDate() - 7)
-      return { start: d.toISOString().split('T')[0], end: today }
+      return { start: dateInputValue(d), end: today }
     }
     case '30d': {
       const d = new Date(now)
       d.setDate(d.getDate() - 30)
-      return { start: d.toISOString().split('T')[0], end: today }
+      return { start: dateInputValue(d), end: today }
     }
     case 'month': {
       const d = new Date(now.getFullYear(), now.getMonth(), 1)
-      return { start: d.toISOString().split('T')[0], end: today }
+      return { start: dateInputValue(d), end: today }
     }
     case 'last-month': {
       const start = new Date(now.getFullYear(), now.getMonth() - 1, 1)
       const end = new Date(now.getFullYear(), now.getMonth(), 0)
-      return { start: start.toISOString().split('T')[0], end: end.toISOString().split('T')[0] }
+      return { start: dateInputValue(start), end: dateInputValue(end) }
     }
     case 'year': {
       const d = new Date(now.getFullYear(), 0, 1)
-      return { start: d.toISOString().split('T')[0], end: today }
+      return { start: dateInputValue(d), end: today }
     }
     default:
-      return { start: new Date(now.setDate(now.getDate() - 30)).toISOString().split('T')[0], end: today }
+      return { start: new Date(now.getTime() - 30 * 86400000).toISOString().split('T')[0], end: today }
   }
 }
 

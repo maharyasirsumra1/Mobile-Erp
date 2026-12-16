@@ -56,16 +56,21 @@ export function formatCurrency(amount: number, symbol = 'Rs.'): string {
   return `${symbol} ${amount.toLocaleString('en-PK', { maximumFractionDigits: 0 })}`
 }
 
+export { dateInputValue } from './datetime'
+
 export function formatDate(date: Date | string | null): string {
   if (!date) return '-'
   const d = typeof date === 'string' ? new Date(date) : date
-  return d.toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' })
+  if (isNaN(d.getTime())) return '-'
+  return d.toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' })
 }
 
 export function formatDateTime(date: Date | string | null): string {
   if (!date) return '-'
   const d = typeof date === 'string' ? new Date(date) : date
+  if (isNaN(d.getTime())) return '-'
   return d.toLocaleString('en-PK', {
+    timeZone: 'Asia/Karachi',
     day: '2-digit',
     month: 'short',
     year: 'numeric',

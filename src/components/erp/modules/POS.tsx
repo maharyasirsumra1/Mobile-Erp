@@ -8,7 +8,7 @@ import {
   ScanLine, Keyboard, Hash, Calendar, Eye, BadgeCheck, Download, Printer,
 } from 'lucide-react'
 import { useAppStore, CartItem } from '@/lib/store'
-import { formatCurrency } from '@/lib/helpers'
+import { formatCurrency, dateInputValue } from '@/lib/helpers'
 import { getRolePermissions } from '@/lib/permissions'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
@@ -98,7 +98,7 @@ export default function POS({ userRole = 'SUPER_ADMIN' }: { userRole?: string })
     installmentAmount: 0,
     frequency: 'MONTHLY',
     numberOfInstallments: 1,
-    startDate: new Date().toISOString().slice(0, 10),
+    startDate: dateInputValue(),
     dueDay: 10,
     processingFee: 0,
     documentationFee: 0,

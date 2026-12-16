@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { formatCurrency, formatDate } from '@/lib/helpers'
+import { formatCurrency, formatDate, dateInputValue } from '@/lib/helpers'
 import { Plus, Search, Truck, Eye, X, Smartphone, Package, ChevronRight, Check, ShoppingCart, RefreshCw, DollarSign, AlertCircle } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -252,7 +252,7 @@ function PurchaseForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   const [suppliers, setSuppliers] = useState<any[]>([])
   const [catalog, setCatalog] = useState<CatalogProduct[]>([])
   const [form, setForm] = useState({
-    supplierId: '', date: new Date().toISOString().slice(0, 10), paymentType: 'CASH',
+    supplierId: '', date: dateInputValue(), paymentType: 'CASH',
     tax: 0, discount: 0, deliveryCharges: 0, otherCharges: 0, paidAmount: 0,
     paymentMethod: 'CASH', accountType: 'CASH', notes: '',
   })

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { formatCurrency, formatDate } from '@/lib/helpers'
+import { formatCurrency, formatDate, dateInputValue } from '@/lib/helpers'
 import { Plus, UserCog, Edit, Search, TrendingUp, DollarSign, ShoppingCart, Award } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -170,7 +170,7 @@ function EmployeeForm({ employee, onClose, onSaved }: { employee: any; onClose: 
     cnic: employee?.cnic || '',
     address: employee?.address || '',
     jobRole: employee?.jobRole || '',
-    joiningDate: employee?.joiningDate ? new Date(employee.joiningDate).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+    joiningDate: employee?.joiningDate ? dateInputValue(new Date(employee.joiningDate)) : dateInputValue(),
     salary: employee?.salary || 0,
     commissionRate: employee?.commissionRate || 0,
   })

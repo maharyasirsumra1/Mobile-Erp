@@ -100,7 +100,7 @@ export default function Dashboard() {
           </div>
           <div>
             <h1 className="text-lg font-bold text-slate-900">Dashboard</h1>
-            <p className="text-[11px] text-slate-500">{new Date().toLocaleDateString('en-PK', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}</p>
+            <p className="text-[11px] text-slate-500">{new Date().toLocaleDateString('en-PK', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Karachi' })}</p>
           </div>
         </div>
         <div className="flex w-full sm:w-auto items-center gap-2">

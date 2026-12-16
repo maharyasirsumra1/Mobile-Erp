@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
-function startOfDay(d: Date) { const x = new Date(d); x.setHours(0,0,0,0); return x }
-function endOfDay(d: Date) { const x = new Date(d); x.setHours(23,59,59,999); return x }
-function startOfWeek(d: Date) { const x = startOfDay(d); x.setDate(x.getDate()-x.getDay()); return x }
-function startOfMonth(d: Date) { return new Date(d.getFullYear(), d.getMonth(), 1) }
+import { startOfDayPKT as startOfDay, endOfDayPKT as endOfDay, startOfMonthPKT as startOfMonth, startOfWeekPKT as startOfWeek } from '@/lib/datetime'
 
 export async function GET(req: NextRequest) {
   try {
@@ -237,7 +234,7 @@ export async function GET(req: NextRequest) {
     const dailyChartData: any[] = []
     for (let i = 6; i >= 0; i--) {
       const dayDate = new Date(now.getTime() - i * 86400000)
-      const dayStr = dayDate.toLocaleDateString('en-PK', { weekday: 'short' })
+      const dayStr = dayDate.toLocaleDateString('en-PK', { weekday: 'short', timeZone: 'Asia/Karachi' })
       const dayStart = startOfDay(dayDate)
       const dayEnd = endOfDay(dayDate)
 
@@ -293,7 +290,7 @@ export async function GET(req: NextRequest) {
 
 async function getEmployeeOfMonth() {
   try {
-    const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0,0,0,0)
+    const monthStart = startOfMonth(new Date())
     const employees = await db.employee.findMany({
       where: { status: 'ACTIVE' },
       select: { id: true, name: true, jobRole: true, commissionRate: true, sales: { where: { status: { in: ['COMPLETED','PARTIAL_RETURN'] }, date: { gte: monthStart } }, select: { totalAmount: true } } },

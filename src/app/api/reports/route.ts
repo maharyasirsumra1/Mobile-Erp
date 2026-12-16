@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { startOfDayPKT, endOfDayPKT } from '@/lib/datetime'
 
 function parseDate(v: string | null, endOfDay = false) {
   if (!v) return null
-  const date = new Date(v)
-  if (endOfDay) date.setHours(23, 59, 59, 999)
-  return date
+  const date = new Date(v.length === 10 ? v + 'T12:00:00+05:00' : v)
+  return endOfDay ? endOfDayPKT(date) : startOfDayPKT(date)
 }
 
 export async function GET(req: NextRequest) {
@@ -214,10 +214,8 @@ export async function GET(req: NextRequest) {
   }
 
   if (type === 'daily-closing') {
-    const todayStart = new Date()
-    todayStart.setHours(0, 0, 0, 0)
-    const todayEnd = new Date()
-    todayEnd.setHours(23, 59, 59, 999)
+    const todayStart = startOfDayPKT()
+    const todayEnd = endOfDayPKT()
 
     const todaySales = await db.sale.findMany({
       where: { date: { gte: todayStart, lte: todayEnd } },

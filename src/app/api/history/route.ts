@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { startOfDayPKT, endOfDayPKT } from '@/lib/datetime'
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
@@ -10,9 +11,8 @@ export async function GET(req: NextRequest) {
   const page = Number(searchParams.get('page')) || 1
   const limit = Number(searchParams.get('limit')) || 50
 
-  const start = startDate ? new Date(startDate) : new Date(new Date().setDate(new Date().getDate() - 30))
-  const end = endDate ? new Date(endDate) : new Date()
-  end.setHours(23, 59, 59, 999)
+  const start = startDate ? startOfDayPKT(new Date(startDate + 'T12:00:00+05:00')) : new Date(startOfDayPKT().getTime() - 30 * 86400000)
+  const end = endDate ? endOfDayPKT(new Date(endDate + 'T12:00:00+05:00')) : endOfDayPKT()
 
   const skip = (page - 1) * limit
 

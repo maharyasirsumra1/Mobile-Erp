@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { startOfDayPKT, startOfMonthPKT, startOfYearPKT, startOfWeekPKT } from '@/lib/datetime'
 
 // Default expense categories to seed if none exist
 const DEFAULT_CATEGORIES = [
@@ -41,12 +42,10 @@ export async function GET(req: NextRequest) {
 
   const categories = await db.expenseCategory.findMany({ orderBy: { name: 'asc' } })
 
-  const todayStart = new Date()
-  todayStart.setHours(0, 0, 0, 0)
-  const weekStart = new Date(todayStart)
-  weekStart.setDate(weekStart.getDate() - weekStart.getDay())
-  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-  const yearStart = new Date(new Date().getFullYear(), 0, 1)
+  const todayStart = startOfDayPKT()
+  const weekStart = startOfWeekPKT()
+  const monthStart = startOfMonthPKT()
+  const yearStart = startOfYearPKT()
 
   const todayAgg = await db.expense.aggregate({ where: { date: { gte: todayStart } }, _sum: { amount: true } })
   const weekAgg = await db.expense.aggregate({ where: { date: { gte: weekStart } }, _sum: { amount: true } })
